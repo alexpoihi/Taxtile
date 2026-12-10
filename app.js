@@ -2575,7 +2575,7 @@ async function openReport() {
   const win = window.open('', '_blank');
   if (!win) {
     await notify('Could not open the report',
-      'Your browser blocked the new window. Allow pop-ups for localhost:5400 and try again.');
+      'Your browser blocked the new window. Allow pop-ups for this site and try again.');
     return;
   }
   win.document.write(buildReport());
@@ -2630,8 +2630,8 @@ function checkEnvironment() {
   // keep entirely separate books. Say so rather than let them drift apart.
   if (location.protocol === 'file:') {
     notes.push('You have opened this straight from the file. Anything you enter here is kept ' +
-      'separately from the <strong>localhost:5400</strong> version, and some browsers refuse to save at all. ' +
-      'Double-click <code>Tax App.command</code> to open it properly.');
+      'separately from the hosted version, and some browsers refuse to save at all. ' +
+      'Double-click <code>Tax App.command</code> to open it properly, or use the address you host it at.');
   }
 
   let storageWorks = false;

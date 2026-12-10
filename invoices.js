@@ -497,7 +497,7 @@ async function openInvoice(inv) {
   const win = window.open('', '_blank');
   if (!win) {
     await notify('Could not open the invoice',
-      'Your browser blocked the new window. Allow pop-ups for localhost:5400 and try again.');
+      'Your browser blocked the new window. Allow pop-ups for this site and try again.');
     return;
   }
   win.document.write(buildInvoice(inv));
