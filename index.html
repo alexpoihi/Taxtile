@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en-NZ">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Taxtile</title>
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<link rel="mask-icon" href="logo.svg" color="#2ad49b">
+<meta name="theme-color" content="#07140f">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<div id="notice" class="notice" hidden></div>
+
+<div id="modal" class="modal" aria-hidden="true">
+  <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <h3 id="modalTitle"></h3>
+    <p id="modalBody"></p>
+    <input id="modalInput" class="modal-input" type="text" autocomplete="off" spellcheck="false">
+    <div class="modal-actions">
+      <button type="button" id="modalCancel" class="mini">Cancel</button>
+      <button type="button" id="modalAlt" class="mini" hidden></button>
+      <button type="button" id="modalOk" class="mini primary">OK</button>
+    </div>
+  </div>
+</div>
+
+<div id="dropOverlay" class="drop-overlay" aria-hidden="true">
+  <div class="drop-card">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"
+         stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+      <path d="M7 10l5 5 5-5"/><path d="M12 15V3"/>
+    </svg>
+    <strong>Drop your bank CSV</strong>
+    <span>It will open in the importer</span>
+  </div>
+</div>
+
+<header class="topbar">
+  <div class="brand">
+    <img class="brand-logo" src="logo.svg" alt="">
+    <span class="brand-name">taxtile</span>
+  </div>
+
+  <div class="year-picker">
+    <select id="yearSelect" title="Tax year"></select>
+    <button type="button" id="newYear" title="New tax year" aria-label="New tax year">
+      <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor"
+           stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+    </button>
+    <button type="button" id="deleteYear" title="Delete this tax year" aria-label="Delete this tax year">
+      <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor"
+           stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/></svg>
+    </button>
+  </div>
+
+  <div class="topbar-spacer"></div>
+
+  <div class="headline">
+    <span class="headline-label">Tax to pay</span>
+    <strong class="headline-value" data-calc="income.tax">—</strong>
+  </div>
+
+  <div class="tools">
+    <button type="button" class="icon" id="settingsBtn" data-page="rules"
+            title="Settings" aria-label="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"
+        fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="12" cy="12" r="3"/>
+        <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.6 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.6a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+      </svg></button>
+    <button type="button" data-action="export">Export</button>
+    <button type="button" data-action="import">Import</button>
+    <button type="button" data-action="print">Print</button>
+    <button type="button" class="ghost" data-action="reset">Reset</button>
+    <input type="file" id="importFile" accept=".json,application/json" hidden>
+  </div>
+</header>
+
+<div class="shell">
+  <nav class="sidebar" id="nav">
+    <button type="button" class="nav-item" data-page="income">
+      <span class="nav-label">Income</span>
+      <span class="nav-sub" data-calc="nav.income">—</span>
+    </button>
+    <button type="button" class="nav-item" data-page="expenses">
+      <span class="nav-label">Expenses</span>
+      <span class="nav-sub" data-calc="nav.expenses">—</span>
+    </button>
+    <button type="button" class="nav-item" data-page="tax">
+      <span class="nav-label">Tax</span>
+      <span class="nav-sub" data-calc="nav.tax">—</span>
+    </button>
+    <button type="button" class="nav-item" data-page="invoices">
+      <span class="nav-label">Invoices</span>
+      <span class="nav-sub" data-calc="nav.invoices">—</span>
+    </button>
+
+    <div class="nav-gap"></div>
+
+    <button type="button" class="nav-item" data-page="reconcile">
+      <span class="nav-label">Reconcile</span>
+      <span class="nav-sub" data-calc="nav.reconcile">—</span>
+    </button>
+
+    <div class="nav-gap"></div>
+
+    <button type="button" class="nav-item" data-page="budget">
+      <span class="nav-label">Budget</span>
+      <span class="nav-sub" data-calc="nav.budget">—</span>
+    </button>
+  </nav>
+
+  <main class="content" id="page"></main>
+</div>
+
+<script src="app.js"></script>
+<script src="invoices.js"></script>
+<script src="budget.js"></script>
+<script>boot()</script>
+</body>
+</html>

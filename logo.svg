@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Taxtile">
+  <defs>
+    <linearGradient id="tt-face" x1="0.05" y1="0.95" x2="0.95" y2="0.05">
+      <stop offset="0" stop-color="#17a890"/>
+      <stop offset="0.45" stop-color="#2ad49b"/>
+      <stop offset="1" stop-color="#5df294"/>
+    </linearGradient>
+    <linearGradient id="tt-under" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#0b4f48"/>
+      <stop offset="0.75" stop-color="#14786c"/>
+      <stop offset="1" stop-color="#1b9183"/>
+    </linearGradient>
+  </defs>
+
+  <!-- underside of the ribbon, where the crossbar folds back -->
+  <path fill="url(#tt-under)" d="M96 224 H293 L223 258 H90 Z"/>
+
+  <!-- crossbar -->
+  <path fill="url(#tt-face)" d="M154 138 H428 V180 C428 204 409 224 385 224 H96 Z"/>
+
+  <!-- stem -->
+  <path fill="url(#tt-face)" d="M240 224 H294 V326 C294 358 268 384 236 384 H172 Z"/>
+</svg>

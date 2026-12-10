@@ -1,0 +1,453 @@
+# Taxtile
+
+A simple NZ sole-trader tax calculator — a stripped-back version of what Hnry or
+Xero do — built from the `PHL 26-27` spreadsheet. Four pages, same fields, same
+formulas.
+
+## Opening it
+
+**Double-click `Tax App.command`.** It starts the app at
+**http://localhost:5400** and opens your browser there.
+
+A Terminal window stays open while the app runs — that window *is* the app.
+Close it, or press Control-C, to stop. Double-clicking the launcher again when
+it is already running just reopens the browser tab rather than starting a second
+copy. The server listens on `127.0.0.1` only, so nothing is reachable from your
+network.
+
+Once it is running you can bookmark `http://localhost:5400` like any other site.
+
+### Don't open `index.html` directly
+
+Browsers keep saved data per address, so a double-clicked `index.html` and
+`localhost:5400` would each hold **separate, unrelated books**. Some browsers
+(Safari among them) also refuse to save from a file at all. Open it from a file
+and the app says so in an orange bar across the top.
+
+If you entered figures that way before switching, use **Export** there and
+**Import** at `localhost:5400` to carry them across.
+
+### Where your figures are kept
+
+Not in this folder. This folder holds the app; your figures live in your
+**browser's local storage**, under the key `nz-tax-app/v2` for the address
+`http://localhost:5400`. On disk that is inside the browser's own profile — for
+Chrome, `~/Library/Application Support/Google/Chrome/Default/Local Storage/` —
+in a database format only the browser reads.
+
+Three things follow from that:
+
+- **It is per browser.** Open the app in Safari and you will not see figures you
+  entered in Chrome. They are separate stores.
+- **"Clear browsing data" erases it.** So does clearing site data for localhost.
+- **It is not meaningfully backed up.** Time Machine copies the browser profile,
+  but you cannot pull one app's figures back out of it.
+
+That is why **Export** matters — it is the only copy you control.
+
+### Export
+
+**Export** asks which you want:
+
+**JSON backup** — every tax year, your rules and your settings in one file.
+**Import** reads it straight back. Worth doing after a solid session of entry,
+since browser storage is wiped by "clear browsing data". If the app ever detects
+that saving is blocked, it says so in that same orange bar instead of losing
+your work quietly.
+
+**PDF income statement** — a one-page summary of the open year for Inland
+Revenue, an accountant or a bank. It opens in its own window so you can read it
+first; the **Print or save as PDF** button at the top takes you to the print
+dialog, where macOS offers *Save as PDF*. The toolbar does not appear on the
+printed page.
+
+The statement lists each income source, then expenses with General Expenses
+broken out by category, then net profit before tax. Under that the tax is shown
+band by band, so the figure can be checked rather than taken on trust, with any
+tax already deducted at source credited back. Notes below set out how the home
+office and vehicle claims were worked out, the basis of preparation, and which
+rate set was used.
+
+Fill in **Your Details** under the gear icon — name, trading name, IRD number,
+and whether you are GST registered — and they appear at the head of the
+statement. The GST tick only changes the wording of the note; the app does not
+calculate GST.
+
+## Tax years
+
+The year picker in the top bar holds a separate set of books per year, labelled
+by the year each one ends in: **YE2027** runs 1 April 2026 to 31 March 2027.
+
+Press **+** beside the picker to start another. A new year carries over your
+*settings* — home office measurements, the IRD square metre rate, vehicle
+business-use percentage, and the names of your income lines — but none of the
+figures. The bin icon deletes the open year, and is greyed out when only one
+year is left. Export backs up every year in one file.
+
+## Sums in any amount field
+
+Type `520*46` into an amount and the field shows **23,920.00** as soon as you
+leave it. Click back into the field and the sum returns, ready to edit — the way
+a spreadsheet cell works. A small green corner marks a field holding a sum, and
+hovering shows it.
+
+`(1129.7*3)+957.88` works too. If a sum can't be worked out the field turns red
+rather than silently reading as zero.
+
+## The pages
+
+### Income
+
+Your income lines, and any other income already taxed at source.
+
+**Reconciled income lands in the table by itself.** When you classify a bank
+line as Income, the app looks for an income line whose *Source of Income* is a
+close match to the payee and adds the amount there. Banks truncate and shout, so
+the matching is forgiving — `DRUG FREE TESTI` finds **Drug Free Testing**, and
+so does `DRUG FREE TESTING NZ LTD`.
+
+A line fed from the bank is tagged **RECONCILED** and shows one combined
+**Amount** with a ▸ beside it. Open it to see what makes up that figure:
+anything you entered by hand (still editable there) and every bank line that
+matched. To change a figure on a line the bank is feeding, add a separate income
+line rather than editing it.
+
+The table ends in a **Total**. If any bank income matched no source it gets its
+own expandable line just above, so the figure always reconciles.
+
+Below **Other Income** sits a **Total Income** table adding the two together —
+Income plus Other Income — which is the figure the Tax page works from.
+
+### Tax
+
+The calculation, on its own page:
+
+| Field | Formula |
+|---|---|
+| Income | sum of the income lines |
+| Expenses | Home Office + Vehicle + General Expenses |
+| Gross Income Total | `(Income − Expenses) + Other Income` |
+| Tax on gross income | NZ progressive rates applied to Gross Income Total |
+| **Tax** | `tax on gross income − Tax Paid` |
+
+**Other Income** is editable. **Tax Paid** fills in automatically — it applies
+the NZ rates to the Other Income amount, which is the PAYE an employer would
+already have deducted. Type over it to use the real figure from your payslip or
+IR summary; the ↻ button next to the field puts it back on automatic.
+
+The **Expenses** line always adds up the three expense groups. There is no
+manual override.
+
+### Expenses
+
+One page, three tabs, each showing what it contributes: **Home Office**,
+**Vehicle**, **General Expenses**.
+
+**Vehicle** — running costs, grouped under month headings automatically as you
+date each row, with a subtotal on every heading. Rows sort themselves into date
+order and anything undated collects under "No date" at the bottom.
+`Taxable Expense = Total × business use %` (25% by default, editable).
+
+Each row has a tick box — untick one to leave it out of the total without
+deleting it. There is a **Car depreciation** field with its own switch for
+whether it counts toward the deductible total; it is off by default, matching
+the spreadsheet.
+
+**General Expenses** — everything else, claimed in full, grouped by month the
+same way.
+
+**Home Office** — square metre rate option, `(a × b) + (c × d)`:
+
+- **a** — total mortgage interest, rates and rent paid during the year (the table total)
+- **b** — business area ÷ total floor area
+- **c** — business area in m²
+- **d** — the square metre rate published by Inland Revenue
+
+All three premises figures are editable, so the IRD rate can be updated each year.
+
+Each line has a **From** and **To** date, chosen from a calendar rather than
+typed as text, and a **⠿** grip on the left — drag it to reorder the lines.
+Periods entered as text in an older version (`20/11/24 - 31/03/25`) are converted
+automatically; anything that could not be read is kept in that line's Notes
+rather than thrown away.
+
+Rows that came from a bank import carry a small **BANK** tag, or **NEW** while
+they are still waiting in the reconcile queue.
+
+### Claiming only part of a line
+
+Some costs are only partly business — a phone bill, a laptop, entertainment.
+Hover a row and press **%** to set the share you can claim — on the Expenses
+tabs and in the reconcile queue, so you can set it as a line comes in.
+
+This stays out of your way: there is no extra column, and nothing shows at all
+until you use it. A line with its own share wears a small orange badge beside
+the amount (`50%`), and the tab gains a **Deductible** panel showing what was
+taken off.
+
+Lines without one use the usual share for their group — the Vehicle tab's
+business-use percentage, or all of a general expense. So the Vehicle total is
+unchanged until you override a line, at which point the panel stops claiming
+"Total × 25%" and says the lines carry their own shares.
+
+This is the proper way to handle **entertainment at 50%**.
+
+## Invoices
+
+Bill a customer, track who has paid, and print or save the invoice as a PDF.
+Invoices sit with your tax books, so they are in the JSON backup.
+
+The list shows what is **awaiting payment** and what has been **paid**, with
+anything past its due date marked overdue. Click an invoice number to open it.
+
+Each invoice has a number (counting up on its own), an invoice date, a due date
+set from your standard terms, a customer, and as many lines as you need —
+description, an optional note, quantity and unit price. Drag a line by its grip
+to reorder. Amounts are entered **before GST**, the way Xero does it.
+
+**GST is a per-invoice switch.** On, the document is headed **TAX INVOICE**,
+shows your GST number and adds 15%. Off, it is headed **INVOICE** with no GST
+anywhere — which is what the law requires if you are not registered. A new
+invoice follows your registration setting, and you can change it on any one
+invoice.
+
+Every figure is rounded to cents before the next is built on it, so the printed
+subtotal plus the printed GST is always exactly the printed total.
+
+### Emailing an invoice
+
+**Bill To** takes the customer's email address. With one on file, **Email
+invoice** lights up in the editor, and an ✉ appears on that row in the list.
+Setting an invoice to **Sent** also offers to email it there and then.
+
+What happens: the printable invoice opens so you can save it as a PDF, and your
+email program opens with a message already addressed, titled
+*"Tax invoice INV-0042 from Drug Free Testing"*, and written — the amount, the
+due date, your account number and the reference. You attach the PDF and press
+send.
+
+A draft invoice becomes **Sent** as soon as you email it. An invoice already
+marked Paid stays paid.
+
+**It cannot send on its own, and nothing here pretends to.** This app is a set
+of files served from your own machine, with no mail server behind it and no
+account to send from. A browser can hand a message to your email program but it
+cannot attach a file to it, and it cannot send anything without you. Truly
+automatic sending would need a mail server and your email credentials stored
+somewhere — a different kind of application.
+
+### Paid invoices and your income
+
+Marking an invoice **Paid** adds it to your Income, shown as its own
+**Paid invoices** line in the Income table. Only the amount **before GST**
+counts, since GST you collected is not yours to keep.
+
+If that same payment also arrives through your bank import it would be counted
+twice — so a paid invoice carries a **Count this toward Income** tick you can
+turn off, leaving the invoice as a record without it touching your tax.
+
+### What to fill in first
+
+Under the gear icon, **Your Details** takes your company name, address and
+IRD/GST number, and **Invoicing** takes your bank account, payment terms and
+invoice numbering. These print at the head and foot of every invoice.
+
+**Your logo** goes in Your Details — drag an image onto the panel, or choose a
+file. It prints at the top of every invoice. Whatever you give it is scaled down
+to invoice size and re-encoded before being stored, so a photo-sized file is
+fine and will not fill up the few megabytes the browser allows. Dropping an
+image anywhere while Settings is open sets the logo; drop one elsewhere and the
+app says where it should go rather than ignoring it.
+
+## Budget
+
+A personal budgeting page, under **Budget** in the menu. Ported from the
+standalone `BudgetPage` React component into this app's own plain-JavaScript
+idiom — same features, no build step and no dependencies.
+
+**It is completely separate from your tax books.** Its own storage key
+(`nz-tax-app/budget`), its own state, its own file. Nothing you enter here
+reaches your income, expenses, the ledger, the Tax page, the income statement
+or the tax JSON export, and resetting one does not touch the other.
+
+- **Income** and **Outgoings** — rows you can drag to reorder, tick to include
+  in a selected total, and divide with subtotal lines. The ⋮ on a row says where
+  its figure comes from: typed in, the loan repayments, or other fields added up.
+- **Savings** — each goal shown fortnightly, monthly and annually, above a row
+  tracking income − outgoings. A goal can follow income − outgoings, just the
+  ticked rows, or particular fields you choose to add and subtract.
+- **Expenses** — what you actually spent, under its own heading beneath the
+  three columns. Import a bank CSV and it becomes a table of **Date, Company,
+  Amount, In / out, Type** (EFTPOS, ATM, Direct Debit, Transfer — whatever your
+  bank called it) and a **Category**.
+
+  Money out is a **debit**; money in is a **credit**, shown in brackets and
+  taken off the table's total. Both come in on import, so a refund lands beside
+  the purchase it reverses. A wage going in will come through as a credit too —
+  delete that row, or switch it to debit, if you would rather it stayed out.
+
+  Each import makes **its own table**, so a second statement sits alongside the
+  first rather than replacing it. Rename a heading by typing over it, and remove
+  a table with the ×. Every table ends in a **Total** banner, so collapsing one
+  with the ▸ leaves its heading and its figure — the rest folds away.
+  **Clear all** empties a table of transactions but keeps the table, ready to
+  import into again.
+
+  Each table has a **search box** top right. It looks through everything on a
+  row — company, type, category, date, amount, and whether it is a debit or a
+  credit — so `credit` finds every credit, `payment` every line your bank called
+  a payment, and `new world` the groceries. While a search is on, the heading
+  shows *3 of 12* and the banner totals **just what is showing**, with the full
+  total beside it. The search is not saved, so a filter you forgot about can
+  never look like missing transactions. With more than one table the running total across all of
+  them shows at the top. Categories you have used are offered as you type.
+
+  An **Outgoings** row can follow one of these tables: press ⋮ on the row and
+  choose it under *Follow an expense table*. The budgeted figure then tracks
+  what you actually spent, and changes as you add to or clear that table. The
+  total is used as it stands, at whatever frequency the amounts are entered at —
+  so a month's statement belongs with monthly entry.
+- **Mortgage & Loans** — any number of loans, each amortised at its own rate,
+  term and payment frequency, with the combined repayment shown as a
+  fortnightly equivalent.
+
+Amounts are entered at whichever frequency you choose in the bar at the top, and
+everything converts from there. Sums work in budget fields too, so `520*46` is
+fine.
+
+The original read `.xlsx` through the SheetJS library. This port uses the CSV
+parser already in the app instead, so there is nothing to install — but imports
+are **CSV only**. Save a spreadsheet as CSV first. An import can be undone from
+the banner it leaves behind.
+
+### Budget categories
+
+Under the gear icon, **Settings** has two tabs. **Reconciliation** holds the
+rules that classify bank lines for your tax books. **Budget** holds a separate
+set that name what you spend on: *when the company contains* `NEW WORLD`, *call
+it* `Groceries`.
+
+They run as a statement comes in, and **Apply to every table** runs them over
+everything already imported. A transaction that already has a category is left
+alone, so applying rules never overwrites a choice you made by hand.
+
+These rules live with your budget, not your tax books.
+
+## Reconcile
+
+Underneath the pages is a single list of transactions for each tax year.
+The Vehicle and General Expenses tabs are views onto it; the bank import adds to it.
+
+### Importing a bank statement
+
+Download a CSV from internet banking and **drag it anywhere onto the app** —
+you do not need to be on the Reconcile page first, and the importer opens by
+itself. There is a **choose a file…** button on the Reconcile page if you prefer.
+
+Drop a spreadsheet or a PDF by mistake and the app says so rather than failing
+quietly; drop several files and it takes the first and tells you.
+
+The app reads the column headings and guesses which is the date, the amount and
+the payee — correct it if needed and it remembers that layout for next time, so
+the second import from the same bank needs no setup.
+
+- Dates are read **day first**: 03/04/2026 is 3 April.
+- Either one signed Amount column, or separate Money out / Money in columns.
+- Lines already in your books are skipped, so re-importing an overlapping date
+  range cannot double-count. The footer tells you how many were skipped.
+
+### The queue
+
+Each imported line waits until you say what it is: Vehicle, Other expense,
+Income, **Personal** (not claimed), or **Transfer** between your own accounts.
+Personal and Transfer keep the line in your books for the balance check without
+letting it touch your tax.
+
+Press **OK** to reconcile a line, or **Accept all classified** to clear every
+line that already has a classification. The sidebar shows how many are waiting.
+
+### Rules
+
+Rules live behind the **gear icon** in the top bar, to the left of Export.
+
+They match text in the payee or description and classify the line for you —
+`Z ENERGY` → Vehicle / Fuel.
+
+To build one from a line you are looking at: **say what the line is first**
+(Vehicle, General expense, Income, Personal or Transfer), then press **⚡**. The
+bolt stays greyed out until you have chosen, because a rule that does not say
+what to treat something as would do nothing. It confirms what it saved and how
+many other waiting lines it just classified.
+
+A rule with nothing in its *Treat as* column is marked **unused** on this page
+and is skipped — it will never clear a classification you made by hand. Rules run automatically on import and can be
+re-run over everything waiting at any time. They are shared across all tax years.
+
+After a few months of rules, most of a statement classifies itself.
+
+### Balance check
+
+Enter the opening and closing balances from your statement. The app adds up the
+imported lines between those dates and tells you whether your books agree with
+the bank.
+
+This is the only check that catches an expense you **forgot** — a calculator
+never can. Anything typed in by hand rather than imported is left out of this
+sum, which is right for cash purchases; the app says how many there were.
+
+## Categories
+
+**Category** on both expense pages is a dropdown of the usual sole-trader
+categories, grouped so they are quick to scan:
+
+- **Vehicle** — Running (Fuel, Petrol, Diesel, RUC, Parking, Tolls), Ownership
+  (REGO, Insurance, Lease or finance, Breakdown cover), Repairs & upkeep
+  (Repairs & maintenance, Servicing, WOF, Tyres, Car parts, Cleaning)
+- **General Expenses** — Office, Technology, Professional, Working, Travel, Other
+
+Anything already typed into a row is kept and shown under **Yours** at the top
+of the list, so nothing was lost when the dropdowns arrived. **+ Add category…**
+at the bottom adds your own, and it then appears on every row of that page.
+
+Categories are labels for your own sorting and for your accountant — they don't
+change any calculation. Two worth knowing:
+
+- **Entertainment is only 50% claimable in NZ.** Put the full amount in and set
+  the line to 50% with the **%** button — see *Claiming only part of a line*.
+- **Vehicle has no Depreciation category** on purpose — there is a dedicated
+  Car depreciation field under Business use, which is where it belongs.
+
+## Handy to know
+
+- **Print** produces a clean one-document summary (the nav and buttons drop out),
+  which saves to PDF from the print dialog.
+- **Reset** clears every year and restores the starting figures.
+
+## Tax rates
+
+Composite rates applying from 1 April 2025:
+
+| Income | Rate |
+|---|---|
+| $0 – $15,600 | 10.5% |
+| $15,600 – $53,500 | 17.5% |
+| $53,500 – $78,100 | 30% |
+| $78,100 – $180,000 | 33% |
+| Over $180,000 | 39% |
+
+To change them, edit `BRACKETS` at the top of `app.js`.
+
+These cover income tax only — ACC levies, GST, student loan and KiwiSaver are
+not included, the same as the spreadsheet.
+
+## Files
+
+| File | |
+|---|---|
+| `Tax App.command` | double-click to start the app on port 5400 |
+| `index.html` | page shell and navigation |
+| `logo.svg` · `favicon.svg` | the mark, in the top bar and the browser tab |
+| `invoices.js` | the Invoices page and the printed invoice |
+| `budget.js` | the Budget page, kept separate from the tax code |
+| `styles.css` | all styling |
+| `app.js` | tax rates, calculations, pages, storage |
