@@ -1,2 +1,9 @@
 .DS_Store
 .claude/
+
+# Never commit your books. Exported backups land here if you save them into
+# the project folder, and git history is permanent — a file committed once
+# stays recoverable even after you delete it.
+taxtile-*.json
+tax-*.json
+*.backup.json
