@@ -17,6 +17,7 @@ const DRIVE_CLIENT_ID = '329836942548-po41845mrecubmbi7a3e5d2p4lgs554l.apps.goog
 const DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.file';
 const SYNC_KEY = 'nz-tax-app/sync';
 const GIS_SRC = 'https://accounts.google.com/gsi/client';
+const DRIVE_FOLDER = 'Taxtile';   // both files live in here, in My Drive
 
 /* What we keep in Drive, and how it maps onto the app's own state. */
 const SYNC_FILES = [
@@ -55,10 +56,13 @@ function loadSyncMeta() {
     const raw = localStorage.getItem(SYNC_KEY);
     if (raw) {
       const m = JSON.parse(raw);
-      return { connected: !!m.connected, email: m.email || '', files: m.files || {} };
+      return {
+        connected: !!m.connected, email: m.email || '',
+        folderId: m.folderId || '', files: m.files || {}
+      };
     }
   } catch (e) { /* start fresh */ }
-  return { connected: false, email: '', files: {} };
+  return { connected: false, email: '', folderId: '', files: {} };
 }
 
 let syncMeta = loadSyncMeta();
@@ -169,7 +173,7 @@ async function driveFetch(url, opts, interactive) {
   return res;
 }
 
-const FIELDS = 'id,name,modifiedTime';
+const FIELDS = 'id,name,modifiedTime,parents,trashed';
 
 async function findFile(name, interactive) {
   const q = encodeURIComponent("name='" + name + "' and trashed=false");
@@ -181,11 +185,90 @@ async function findFile(name, interactive) {
   return (body.files && body.files[0]) || null;
 }
 
-async function createFile(name, data) {
+/* ------------------------------------------------------------------ *
+ * The folder
+ *
+ * Loose files in My Drive get lost among everything else, so both of
+ * ours live in a folder. It has to be a folder this app created: the
+ * `drive.file` scope cannot see one you made yourself, which is also
+ * why the app makes it rather than asking you to point at one.
+ *
+ * Rename it, or drag it anywhere you like — it is tracked by id, not
+ * by name or place.
+ * ------------------------------------------------------------------ */
+
+async function findFolder() {
+  if (syncMeta.folderId) {
+    const have = await fileMeta(syncMeta.folderId);
+    if (have && !have.trashed) return syncMeta.folderId;
+    syncMeta.folderId = '';                 // deleted, or emptied from the bin
+  }
+
+  const q = encodeURIComponent(
+    "name='" + DRIVE_FOLDER + "' and mimeType='application/vnd.google-apps.folder' " +
+    "and trashed=false");
+  const res = await driveFetch(
+    'https://www.googleapis.com/drive/v3/files?q=' + q + '&spaces=drive&fields=files(id)&pageSize=5',
+    {});
+  if (res.ok) {
+    const body = await res.json();
+    if (body.files && body.files[0]) syncMeta.folderId = body.files[0].id;
+  }
+  return syncMeta.folderId;
+}
+
+/* Only ever called when a file is about to be written, so a sync that
+   finds everything already filed never leaves an empty folder behind. */
+async function ensureFolder() {
+  if (syncMeta.folderId) return syncMeta.folderId;
+
+  const made = await driveFetch('https://www.googleapis.com/drive/v3/files?fields=id', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name: DRIVE_FOLDER, mimeType: 'application/vnd.google-apps.folder' })
+  });
+  if (!made.ok) return '';                  // no folder is not worth failing a sync over
+  const body = await made.json();
+  syncMeta.folderId = body.id || '';
+  return syncMeta.folderId;
+}
+
+async function driveRootId() {
+  const res = await driveFetch('https://www.googleapis.com/drive/v3/files/root?fields=id', {});
+  if (!res.ok) return '';
+  return (await res.json()).id || '';
+}
+
+/* A file still sitting loose in My Drive gets filed, once. One you have
+   already put somewhere is left exactly where it is — and on a second
+   device, where you moved it to is what the folder becomes. */
+async function fileIntoFolder(file) {
+  const stay = { file, moved: false };
+  if (!file || !file.parents || file.parents.length !== 1) return stay;
+  if (syncMeta.folderId && file.parents[0] === syncMeta.folderId) return stay;
+
+  const rootId = await driveRootId();
+  if (file.parents[0] !== rootId) {
+    if (!syncMeta.folderId) syncMeta.folderId = file.parents[0];   // follow you
+    return stay;
+  }
+  if (!syncMeta.folderId) await ensureFolder();   // loose in My Drive — make one
+  if (!syncMeta.folderId) return stay;
+
+  const res = await driveFetch(
+    'https://www.googleapis.com/drive/v3/files/' + file.id +
+    '?addParents=' + syncMeta.folderId + '&removeParents=' + rootId + '&fields=' + FIELDS,
+    { method: 'PATCH' });
+  return res.ok ? { file: await res.json(), moved: true } : stay;
+}
+
+async function createFile(name, data, folderId) {
   const boundary = 'taxtile' + Math.random().toString(36).slice(2);
   const body =
     '--' + boundary + '\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n' +
-    JSON.stringify({ name, mimeType: 'application/json' }) + '\r\n' +
+    JSON.stringify(folderId
+      ? { name, mimeType: 'application/json', parents: [folderId] }
+      : { name, mimeType: 'application/json' }) + '\r\n' +
     '--' + boundary + '\r\nContent-Type: application/json\r\n\r\n' +
     JSON.stringify(data, null, 2) + '\r\n' +
     '--' + boundary + '--';
@@ -245,14 +328,22 @@ async function syncOne(spec, interactive, resolution) {
   const localMoved = mem.print !== localPrint;
 
   let file = mem.id ? await fileMeta(mem.id) : null;
+  if (file && file.trashed) file = null;              // you put it in the bin
   if (!file) file = await findFile(spec.name, interactive);
 
   /* Nothing in Drive yet — this device starts it off. */
   if (!file) {
-    const made = await createFile(spec.name, local);
+    const made = await createFile(spec.name, local, await ensureFolder());
     syncMeta.files[spec.key] = { id: made.id, modifiedTime: made.modifiedTime, print: localPrint };
     return { action: 'created', label: spec.label };
   }
+
+  const filed = await fileIntoFolder(file);
+  file = filed.file;
+  /* Tidying it into the folder is our doing, not an edit from elsewhere.
+     Drive can touch modifiedTime when the parent changes, and that must
+     not read as "Drive moved on" and raise a conflict. */
+  if (filed.moved && mem.id) mem.modifiedTime = file.modifiedTime;
 
   const remoteMoved = mem.modifiedTime !== file.modifiedTime;
 
@@ -273,7 +364,19 @@ async function syncOne(spec, interactive, resolution) {
     return { action: 'pulled', label: spec.label };
   }
 
-  /* Both moved. Never silently pick a winner. */
+  /* Both moved — but they may well have moved to the same place: two
+     devices saving the same figures, or a first sync here against a Drive
+     copy that already matches. Settle that quietly instead of asking a
+     question with nothing at stake. */
+  if (!resolution) {
+    const remote = await readFile(file.id);
+    if (syncPrint(remote) === localPrint) {
+      syncMeta.files[spec.key] = { id: file.id, modifiedTime: file.modifiedTime, print: localPrint };
+      return { action: 'none', label: spec.label };
+    }
+  }
+
+  /* Genuinely different. Never silently pick a winner. */
   if (resolution === 'keepLocal') {
     const saved = await updateFile(file.id, local);
     syncMeta.files[spec.key] = { id: file.id, modifiedTime: saved.modifiedTime, print: localPrint };
@@ -305,6 +408,7 @@ async function runSync(interactive, resolution) {
   setStatus('working', 'Syncing…');
 
   try {
+    await findFolder();
     const results = [];
     for (const spec of SYNC_FILES) results.push(await syncOne(spec, interactive, resolution));
 

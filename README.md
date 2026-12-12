@@ -81,8 +81,8 @@ under the gear icon, does the same job on its own: it keeps a copy of your books
 in your own Google Drive, so a dead Mac costs you nothing and your phone sees
 the same figures.
 
-Press **Connect Google Drive** and sign in. From then on the app writes two
-files to your Drive:
+Press **Connect Google Drive** and sign in. From then on the app keeps a
+folder called **Taxtile** in My Drive, holding two files:
 
 | File | |
 |---|---|
@@ -91,7 +91,18 @@ files to your Drive:
 
 They are ordinary files in your Drive. You can open, download or delete them
 yourself, and the app never sees anything else in there — it asks only for the
-`drive.file` scope, which grants it the files it created and nothing more.
+`drive.file` scope, which grants it the files it created and nothing more. That
+is also why the app makes the folder rather than letting you point it at one:
+under that scope a folder you made yourself is invisible to it.
+
+Rename the folder, or drag it wherever you keep things — it is followed by id,
+not by name or place. Drag the two files somewhere else instead and the app
+takes that as the new home and leaves them there. What it will not do is leave
+them loose in My Drive: a file sitting in the root gets filed, once.
+
+Don't rename the files, don't put them in a Shared Drive, and don't edit them by
+hand. Reading one to check it really is your data is fine; an edit that lands
+between syncs comes back as a conflict.
 
 ### How it decides what to do
 
