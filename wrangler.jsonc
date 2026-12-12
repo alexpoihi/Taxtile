@@ -1,0 +1,9 @@
+{
+  // Static-asset Worker: there is no server code, Cloudflare just serves
+  // these files. The name must match the Worker in your dashboard.
+  "name": "taxtile",
+  "compatibility_date": "2025-11-01",
+  "assets": {
+    "directory": "./"
+  }
+}

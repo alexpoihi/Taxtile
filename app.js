@@ -191,13 +191,17 @@ const niceDate = iso => iso
 const KINDS = [
   ['vehicle', 'Vehicle'],
   ['other', 'General expense'],
+  ['homeOffice', 'Home Office'],
   ['income', 'Income'],
   ['personal', 'Personal — not claimed'],
   ['transfer', 'Transfer between accounts']
 ];
 
 const KIND_LABEL = Object.fromEntries(KINDS);
-const CATEGORY_KIND = { vehicle: 'vehicle', other: 'otherExpenses' };
+const CATEGORY_KIND = { vehicle: 'vehicle', other: 'otherExpenses', homeOffice: 'homeOffice' };
+
+/* (a) in the square metre rate formula — what a Home Office line can be. */
+const HO_CATEGORIES = ['Rent', 'Rates', 'Mortgage'];
 
 /* ------------------------------------------------------------------ *
  * Tax years
@@ -261,7 +265,9 @@ function yearFrom(prev) {
   y.homeOffice.businessArea = prev.homeOffice.businessArea;
   y.homeOffice.totalFloorArea = prev.homeOffice.totalFloorArea;
   y.homeOffice.sqmRate = prev.homeOffice.sqmRate;
-  y.homeOffice.rows = prev.homeOffice.rows.map(r => ({ location: r.location, from: '', to: '', amount: '', notes: r.notes }));
+  y.homeOffice.rows = prev.homeOffice.rows.map(r => ({
+    category: r.category, location: r.location, from: '', to: '', amount: '', notes: r.notes
+  }));
   y.vehicle.businessUsePct = prev.vehicle.businessUsePct;
   y.vehicle.includeDepreciation = prev.vehicle.includeDepreciation;
   return y;
@@ -276,11 +282,11 @@ function seedYear() {
   y.homeOffice = {
     businessArea: '10.5', totalFloorArea: '152', sqmRate: '53.1',
     rows: [
-      { location: 'Nelson St', from: '2024-11-20', to: '2025-03-31', amount: '1372.92*10', notes: 'Rent' },
-      { location: '', from: '2024-05-08', to: '2024-11-19', amount: '1473.47*14', notes: 'Rent' },
-      { location: '', from: '2024-04-01', to: '2024-05-07', amount: '1152.15*2', notes: 'Rent' },
-      { location: 'Rates', from: '2024-04-01', to: '2025-03-31', amount: '(1129.7*3)+957.88', notes: '' },
-      { location: '', from: '', to: '', amount: '643.71', notes: '' }
+      { category: 'Rent', location: 'Nelson St', from: '2024-11-20', to: '2025-03-31', amount: '1372.92*10', notes: '' },
+      { category: 'Rent', location: '', from: '2024-05-08', to: '2024-11-19', amount: '1473.47*14', notes: '' },
+      { category: 'Rent', location: '', from: '2024-04-01', to: '2024-05-07', amount: '1152.15*2', notes: '' },
+      { category: 'Rates', location: '', from: '2024-04-01', to: '2025-03-31', amount: '(1129.7*3)+957.88', notes: '' },
+      { category: '', location: '', from: '', to: '', amount: '643.71', notes: '' }
     ]
   };
   y.transactions = [
@@ -350,12 +356,24 @@ function upgradeYear(y) {
   };
 
   out.homeOffice.rows = (out.homeOffice.rows || []).map(r => {
-    if (r.from != null || r.to != null) return r;          // already converted
-    const { from, to, rest } = splitDateRange(r.dates);
-    const notes = rest && rest !== r.notes
+    const dated = r.from != null || r.to != null;          // already past the dates conversion
+    const { from, to, rest } = dated ? r : splitDateRange(r.dates);
+    const notes = !dated && rest && rest !== r.notes
       ? [r.notes, rest].filter(Boolean).join(' · ')        // unparseable text survives in Notes
       : r.notes;
-    return { location: r.location || '', from, to, amount: r.amount || '', notes: notes || '' };
+    /* Before categories existed, the only place to write "Rates" or "Rent"
+       was the Location or Notes cell — both conventions are in the wild. Lift
+       whichever one was used back out into the category it always meant, and
+       only when the cell is that word alone, so real notes survive intact. */
+    const named = cell => HO_CATEGORIES.find(k => k.toLowerCase() === String(cell || '').trim().toLowerCase());
+    const fromLoc = named(r.location);
+    const fromNotes = fromLoc ? null : named(notes);
+    return {
+      category: r.category || fromLoc || fromNotes || '',
+      location: fromLoc ? '' : (r.location || ''),
+      from: from || '', to: to || '', amount: r.amount || '',
+      notes: fromNotes ? '' : (notes || '')
+    };
   });
 
   if (!Array.isArray(y.transactions)) {
@@ -441,7 +459,14 @@ const claimedFrom = t => amt(t.amount) * claimPctOf(t) / 100;
 /* Rows of one kind, carrying their real position in the ledger so that
    editing a filtered view still writes back to the right transaction. */
 const entriesOf = kind => txns().map((r, i) => ({ r, i })).filter(e => e.r.kind === kind);
-const totalOf = kind => sum(entriesOf(kind).filter(e => e.r.include !== false).map(e => amt(e.r.amount)));
+
+/* Nothing is in your books until you accept it. An imported line waiting in
+   the reconcile queue is not counted and is not drawn on its expense page —
+   it lives in the queue until you say OK, and ↩ sends it back there. Lines
+   you type in yourself start accepted, so they count the moment you add them. */
+const acceptedOf = kind => entriesOf(kind).filter(e => e.r.reconciled);
+const waitingOf = kind => entriesOf(kind).filter(e => !e.r.reconciled);
+const totalOf = kind => sum(acceptedOf(kind).filter(e => e.r.include !== false).map(e => amt(e.r.amount)));
 
 /* ------------------------------------------------------------------ *
  * Calculations
@@ -451,7 +476,7 @@ function compute() {
   const s = yr();
 
   // --- Income page ---
-  const incomeLines = entriesOf('income').filter(e => e.r.include !== false);
+  const incomeLines = acceptedOf('income').filter(e => e.r.include !== false);
 
   const sources = s.income.sources.map((r, i) => ({
     row: r, i, manual: amt(r.amount), matched: [], reconciled: 0, total: 0
@@ -484,7 +509,31 @@ function compute() {
   const taxPaidTotal = sum(other.map(o => o.paid));
 
   // --- Home Office: (a x b) + (c x d) ---
-  const hoTotal = sum(s.homeOffice.rows.map(r => amt(r.amount)));
+  /* Each row is a bucket: what you typed, plus every bank line reconciled as
+     Home Office under the same category. Rates paid four times a year come
+     out as one line, the same way income sources collect their bank lines. */
+  const hoRows = s.homeOffice.rows.map((r, i) => ({
+    row: r, i, manual: amt(r.amount), matched: [], reconciled: 0, total: 0
+  }));
+
+  const unmatchedHo = [];
+  for (const e of acceptedOf('homeOffice')) {
+    if (e.r.include === false) continue;
+    const cat = String(e.r.category || '').trim().toLowerCase();
+    const hit = cat
+      ? hoRows.findIndex(h => String(h.row.category || '').trim().toLowerCase() === cat)
+      : -1;
+    if (hit < 0) unmatchedHo.push(e); else hoRows[hit].matched.push(e);
+  }
+  for (const h of hoRows) {
+    h.reconciled = sum(h.matched.map(e => claimedFrom(e.r)));
+    h.total = h.manual + h.reconciled;
+  }
+
+  const unmatchedHoTotal = sum(unmatchedHo.map(e => claimedFrom(e.r)));
+  const hoTotal = sum(hoRows.map(h => h.total)) + unmatchedHoTotal;
+  const hoPerLine = hoRows.some(h => h.matched.some(e => hasOwnClaim(e.r))) ||
+    unmatchedHo.some(e => hasOwnClaim(e.r));
   const area = num(s.homeOffice.businessArea);
   const floorArea = num(s.homeOffice.totalFloorArea);
   const sqmRate = num(s.homeOffice.sqmRate);
@@ -492,7 +541,7 @@ function compute() {
   const hoClaim = (hoTotal * hoB) + (area * sqmRate);
 
   // --- Vehicle ---
-  const vehRows = entriesOf('vehicle').map(e => e.r).filter(r => r.include !== false);
+  const vehRows = acceptedOf('vehicle').map(e => e.r).filter(r => r.include !== false);
   const vehTotal = sum(vehRows.map(r => amt(r.amount)));
   const vehPct = num(s.vehicle.businessUsePct) / 100;
   const vehTaxable = sum(vehRows.map(claimedFrom));     // same as Total × % until a line overrides
@@ -501,7 +550,7 @@ function compute() {
   const vehClaim = vehTaxable + (s.vehicle.includeDepreciation ? vehDep : 0);
 
   // --- General Expenses ---
-  const oeRows = entriesOf('other').map(e => e.r).filter(r => r.include !== false);
+  const oeRows = acceptedOf('other').map(e => e.r).filter(r => r.include !== false);
   const oeTotal = sum(oeRows.map(r => amt(r.amount)));
   const oeClaim = sum(oeRows.map(claimedFrom));
   const oePerLine = oeRows.some(hasOwnClaim);
@@ -531,6 +580,7 @@ function compute() {
     sources, incomeLines, unmatchedIncome, unmatchedTotal, subtotalIncome, invoiced,
     manualIncome, bankedIncome, incomeTotal, other, otherTotal, taxPaidTotal,
     hoTotal, hoB, hoClaim, area, floorArea, sqmRate,
+    hoRows, unmatchedHo, unmatchedHoTotal, hoPerLine,
     vehTotal, vehPct, vehTaxable, vehDep, vehClaim, vehPerLine,
     oeTotal, oeClaim, oePerLine,
     expensesAuto, expenses,
@@ -596,6 +646,11 @@ const CATEGORIES = {
       'Professional memberships', 'Advertising & marketing']],
     ['Travel', ['Travel & accommodation', 'Parking', 'Public transport', 'Entertainment (50% claimable)']],
     ['Other', ['Donations', 'Sundry']]
+  ],
+  /* A line reconciled as Home Office joins the row carrying the same
+     category, so a year of rates arrives as one line rather than twelve. */
+  homeOffice: [
+    ['Premises', HO_CATEGORIES]
   ]
 };
 
@@ -858,12 +913,29 @@ const caret = (key, open) =>
   'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>';
 
 /* One bank line, shown underneath whatever it belongs to. */
+/* Accepting a line used to be a one-way door. This is the way back: it
+   returns to the queue still carrying its kind and category, so it only
+   needs an OK to come home again. */
+const sendBackBtn = i =>
+  '<button type="button" class="rm back" data-unreconcile="' + i +
+  '" title="Send this line back to the reconcile queue">↩</button>';
+
 const bankSubRow = (e, cols, note) =>
   '<tr class="subrow"><td class="sub-detail" colspan="' + cols + '"><div class="sub-inner">' +
   '<span class="sub-date">' + niceDate(e.r.date) + '</span>' +
   '<span class="sub-payee">' + esc(e.r.payee || e.r.description || '—') + '</span>' +
   (note ? '<span class="sub-note">' + note + '</span>' : '') +
-  '<span class="sub-amount">' + fmt(amt(e.r.amount)) + '</span></div></td></tr>';
+  '<span class="sub-amount">' + fmt(amt(e.r.amount)) + '</span>' +
+  '<span class="sub-act">' + sendBackBtn(e.i) + '</span>' +
+  '</div></td></tr>';
+
+/* What to show beside a bank line folded into a Home Office row: the memo off
+   the statement, and its own claimable share when it carries one. */
+const hoNote = (r, lead) => [
+  lead,
+  r.payee && r.description !== r.payee ? r.description : '',
+  hasOwnClaim(r) ? claimPctOf(r) + '% claimed' : ''
+].filter(Boolean).map(esc).join(' · ');
 
 pages.income = function (c) {
   const s = yr();
@@ -950,6 +1022,7 @@ pages.income = function (c) {
     '<tr class="grand"><td class="label">Total</td><td class="num" data-calc="income.total">—</td>' +
     '<td colspan="2"></td></tr>' +
     '</tfoot></table></div>' +
+    waitingNote(waitingOf('income').length) +
     '<button type="button" class="add" data-add="income.sources">+ Add income line</button></div>' +
 
     '<div class="card"><div class="card-head"><h2>Other Income</h2>' +
@@ -1033,23 +1106,69 @@ pages.tax = function (c) {
 function homeOfficeTab(c) {
   const s = yr();
 
-  const rows = s.homeOffice.rows.map((r, i) =>
-    '<tr data-drag-row="' + i + '">' +
-    '<td class="grip-cell"><span class="grip" data-grip title="Drag to reorder">' +
+  const grip = '<td class="grip-cell"><span class="grip" data-grip title="Drag to reorder">' +
     '<svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor">' +
     '<circle cx="9" cy="6" r="1.6"/><circle cx="15" cy="6" r="1.6"/>' +
     '<circle cx="9" cy="12" r="1.6"/><circle cx="15" cy="12" r="1.6"/>' +
-    '<circle cx="9" cy="18" r="1.6"/><circle cx="15" cy="18" r="1.6"/></svg></span></td>' +
-    textCell('homeOffice.rows.' + i + '.location', r.location, 'e.g. Nelson St') +
-    '<td><input class="cell" type="date" data-path="homeOffice.rows.' + i + '.from" value="' +
-    esc(r.from || '') + '"></td>' +
-    '<td><input class="cell" type="date" data-path="homeOffice.rows.' + i + '.to" value="' +
-    esc(r.to || '') + '"></td>' +
-    amountCell('homeOffice.rows.' + i + '.amount', r.amount) +
-    textCell('homeOffice.rows.' + i + '.notes', r.notes, '—') +
-    removeCell('homeOffice.rows', i) +
-    '</tr>'
-  ).join('');
+    '<circle cx="9" cy="18" r="1.6"/><circle cx="15" cy="18" r="1.6"/></svg></span></td>';
+
+  /* Categories you have invented yourself, from either side of the join. */
+  const hoCustom = customCategories(
+    s.homeOffice.rows.concat(entriesOf('homeOffice').map(e => e.r)), 'homeOffice');
+
+  const rows = c.hoRows.map(h => {
+    const r = h.row, i = h.i;
+    const key = 'ho:' + i;
+    const open = openRows.has(key);
+    const hasBank = h.matched.length > 0;
+
+    /* A row fed by the bank folds up: one total, with the lines behind it. */
+    const amountHtml = hasBank
+      ? '<td class="num"><div class="folded">' + caret(key, open) +
+        '<span class="folded-total" data-calc="hoRow.' + i + '.total">—</span></div></td>'
+      : amountCell('homeOffice.rows.' + i + '.amount', r.amount);
+
+    const catHtml = hasBank
+      ? '<td><div class="payee-cell">' +
+        categorySelect('homeOffice.rows.' + i + '.category', r.category, 'homeOffice', hoCustom) +
+        '<span class="from-bank" title="Includes ' + h.matched.length + ' reconciled bank line' +
+        (h.matched.length === 1 ? '' : 's') + ' — open the amount to see them">reconciled</span>' +
+        '</div></td>'
+      : categoryCell('homeOffice.rows.' + i + '.category', r.category, 'homeOffice', hoCustom);
+
+    let html = '<tr data-drag-row="' + i + '">' + grip +
+      catHtml +
+      textCell('homeOffice.rows.' + i + '.location', r.location, 'e.g. Nelson St') +
+      '<td><input class="cell" type="date" data-path="homeOffice.rows.' + i + '.from" value="' +
+      esc(r.from || '') + '"></td>' +
+      '<td><input class="cell" type="date" data-path="homeOffice.rows.' + i + '.to" value="' +
+      esc(r.to || '') + '"></td>' +
+      amountHtml +
+      textCell('homeOffice.rows.' + i + '.notes', r.notes, '—') +
+      removeCell('homeOffice.rows', i) +
+      '</tr>';
+
+    if (hasBank && open) {
+      html += '<tr class="subrow"><td class="sub-detail" colspan="8"><div class="sub-inner">' +
+        '<span class="sub-date">—</span>' +
+        '<span class="sub-payee">Entered by hand</span>' +
+        '<span class="sub-input"><input class="cell amount" type="text" inputmode="decimal" data-amount ' +
+        'data-path="homeOffice.rows.' + i + '.amount" value="' + esc(r.amount) + '" placeholder="0.00"></span>' +
+        '</div></td></tr>';
+      html += h.matched.map(e => bankSubRow(e, 8, hoNote(e.r))).join('');
+    }
+    return html;
+  }).join('');
+
+  /* Reconciled as Home Office, but no row wears that category yet. */
+  const strayOpen = openRows.has('hoStray');
+  const strayRows = c.unmatchedHo.length
+    ? '<tr class="foot-line"><td></td><td class="label" colspan="4">' +
+      caret('hoStray', strayOpen) + 'Reconciled, not yet in a line above</td>' +
+      '<td class="num" data-calc="ho.unmatched">—</td><td colspan="2"></td></tr>' +
+      (strayOpen ? c.unmatchedHo.map(e =>
+        bankSubRow(e, 8, hoNote(e.r, e.r.category || 'no category'))).join('') : '')
+    : '';
 
   return '' +
     '<p class="tab-blurb">Square metre rate option.</p>' +
@@ -1080,15 +1199,21 @@ function homeOfficeTab(c) {
 
     '<div class="card"><div class="card-head"><h2>Rent, Rates &amp; Mortgage Interest (a)</h2><div class="spacer"></div>' +
     '<span class="sub">Total <strong data-calc="ho.total">—</strong></span></div>' +
+    '<div class="card-body prose"><p>Give a line a category, and every bank line you reconcile as ' +
+    '<b>Home Office</b> under that category is added to it — so a year of rates arrives as one line. ' +
+    'Type an amount as well for anything the bank never saw.</p></div>' +
     '<div class="card-body tight"><div class="table-scroll"><table>' +
-    '<thead><tr><th class="grip-cell"></th><th style="width:20%">Location</th>' +
+    '<thead><tr><th class="grip-cell"></th><th style="width:170px">Category</th>' +
+    '<th style="width:18%">Location</th>' +
     '<th style="width:140px">From</th><th style="width:140px">To</th>' +
     '<th class="num" style="width:150px">Amount</th><th>Notes</th><th></th></tr></thead>' +
     '<tbody data-drag-list="homeOffice.rows">' +
-    (rows || '<tr><td colspan="7" class="empty">Nothing recorded yet.</td></tr>') + '</tbody>' +
-    '<tfoot><tr><td class="label" colspan="4">Total</td><td class="num" data-calc="ho.total">—</td>' +
+    (rows || '<tr><td colspan="8" class="empty">Nothing recorded yet.</td></tr>') + '</tbody>' +
+    '<tfoot>' + strayRows +
+    '<tr><td class="label" colspan="5">Total</td><td class="num" data-calc="ho.total">—</td>' +
     '<td colspan="2"></td></tr></tfoot>' +
     '</table></div></div>' +
+    waitingNote(waitingOf('homeOffice').length) +
     '<button type="button" class="add" data-add="homeOffice.rows">+ Add line</button></div>' +
 
     '<div class="card"><div class="card-head"><h2>Calculations</h2></div><div class="lines">' +
@@ -1101,10 +1226,19 @@ function homeOfficeTab(c) {
     '</div></div>';
 }
 
+/* Imported lines you have not accepted yet are not drawn above, so say so
+   rather than letting a fresh import look like it went nowhere. */
+const waitingNote = n => n
+  ? '<p class="waiting-note">' + n + ' imported line' + (n === 1 ? '' : 's') +
+    ' still waiting in the queue — ' + (n === 1 ? 'it' : 'they') + ' will count once accepted. ' +
+    '<button type="button" class="linkish" data-page="reconcile">Go to Reconcile</button></p>'
+  : '';
+
 /* Vehicle and Other Expenses are the same table over different slices of
    the ledger, so they share one builder. */
 function expensePage(kind, opts) {
-  const entries = entriesOf(kind);
+  const entries = acceptedOf(kind);
+  const waiting = waitingOf(kind);
   const custom = customCategories(entries.map(e => e.r), CATEGORY_KIND[kind]);
 
   const body = monthGroups(entries).map(g =>
@@ -1117,9 +1251,7 @@ function expensePage(kind, opts) {
       '<input class="cell" type="text" data-path="transactions.' + i + '.payee" value="' + esc(r.payee) +
       '" placeholder="—">' +
       (r.source === 'import'
-        ? '<span class="from-bank" title="Imported from your bank statement' +
-          (r.reconciled ? '' : ' — still waiting in the reconcile queue') + '">' +
-          (r.reconciled ? 'bank' : 'new') + '</span>'
+        ? '<span class="from-bank" title="Imported from your bank statement">bank</span>'
         : '') +
       '</div></td>' +
       amountCell('transactions.' + i + '.amount', r.amount,
@@ -1127,12 +1259,10 @@ function expensePage(kind, opts) {
           ? '<span class="pct-badge" title="' + claimPctOf(r) + '% of this is claimable — ' +
             esc(fmt(claimedFrom(r))) + '">' + claimPctOf(r) + '%</span>'
           : '') +
-      (opts.categoryFirst
-        ? categoryCell('transactions.' + i + '.category', r.category, CATEGORY_KIND[kind], custom) +
-          textCell('transactions.' + i + '.description', r.description, '—')
-        : textCell('transactions.' + i + '.description', r.description, opts.descPlaceholder) +
-          categoryCell('transactions.' + i + '.category', r.category, CATEGORY_KIND[kind], custom)) +
+      categoryCell('transactions.' + i + '.category', r.category, CATEGORY_KIND[kind], custom) +
+      textCell('transactions.' + i + '.description', r.description, '—') +
       '<td class="act nowrap">' +
+      (r.source === 'import' ? sendBackBtn(i) : '') +
       '<button type="button" class="rm pct" data-claim="' + i + '" title="Set how much of this you can claim">%</button>' +
       '<button type="button" class="rm" data-remove-txn="' + i + '" title="Delete row">×</button></td>' +
       '</tr>'
@@ -1147,12 +1277,13 @@ function expensePage(kind, opts) {
     '<div class="card-body tight"><div class="table-scroll"><table>' +
     '<thead><tr><th class="mid" title="Include in total">✓</th><th style="width:140px">Date</th><th>Supplier</th>' +
     '<th class="num" style="width:140px">Amount</th>' +
-    (opts.categoryFirst ? '<th>Category</th><th>Notes</th>' : '<th>' + opts.descHeading + '</th><th>Category</th>') +
+    '<th>Category</th><th>Notes</th>' +
     '<th></th></tr></thead>' +
     '<tbody>' + (body || '<tr><td colspan="7" class="empty">Nothing here yet.</td></tr>') + '</tbody>' +
     '<tfoot><tr><td colspan="3" class="label">Total</td><td class="num" data-calc="' + opts.totalCalc +
     '">—</td><td colspan="3"></td></tr></tfoot>' +
     '</table></div></div>' +
+    waitingNote(waiting.length) +
     '<button type="button" class="add" data-add-txn="' + kind + '">+ Add expense</button></div>' +
     (opts.after || '');
 }
@@ -1188,7 +1319,6 @@ function vehicleTab(c) {
     blurb: 'Running costs for the year, grouped by month as you date them. Only the business-use share is deductible — untick a row to leave it out.',
     tableTitle: 'Vehicle Expenses',
     totalCalc: 'veh.total',
-    categoryFirst: true,
     after:
       '<div class="card"><div class="card-head"><h2>Business Use</h2></div><div class="card-body">' +
       '<div class="fields">' +
@@ -1221,9 +1351,6 @@ function generalTab(c) {
     blurb: 'Everything else you have spent on the business this year, grouped by month as you date them. These are claimed in full.',
     tableTitle: 'General Expenses',
     totalCalc: 'oe.total',
-    categoryFirst: false,
-    descHeading: 'Reason',
-    descPlaceholder: 'e.g. Parking',
     after: c.oePerLine
       ? '<div class="card"><div class="card-head"><h2>Deductible</h2></div><div class="lines">' +
         '<div class="line sub"><span class="lbl">Total</span><span class="fill"></span>' +
@@ -1240,7 +1367,7 @@ function generalTab(c) {
 const BLANK_ROW = {
   'income.sources': () => ({ source: '', amount: '', notes: '' }),
   'income.other': () => ({ label: '', amount: '', taxPaid: '', taxPaidAuto: true }),
-  'homeOffice.rows': () => ({ location: '', from: '', to: '', amount: '', notes: '' })
+  'homeOffice.rows': () => ({ category: '', location: '', from: '', to: '', amount: '', notes: '' })
 };
 
 /* ------------------------------------------------------------------ *
@@ -1682,6 +1809,7 @@ function refresh() {
     'income.afterTax': fmt(c.afterTax),
 
     'ho.total': fmt(c.hoTotal),
+    'ho.unmatched': fmt(c.unmatchedHoTotal),
     'ho.b': (c.hoB * 100).toFixed(2) + '%',
     'ho.ab': fmt(c.hoTotal * c.hoB),
     'ho.ab.meta': fmt(c.hoTotal) + ' × ' + (c.hoB * 100).toFixed(2) + '%',
@@ -1729,6 +1857,7 @@ function refresh() {
     (state.rules.length === 1 ? ' rule' : ' rules');
 
   for (const src of c.sources) calcs['src.' + src.i + '.total'] = fmt(src.total);
+  for (const h of c.hoRows) calcs['hoRow.' + h.i + '.total'] = fmt(h.total);
 
   for (const el of document.querySelectorAll('[data-calc]')) {
     const key = el.dataset.calc;
@@ -1945,6 +2074,12 @@ document.addEventListener('click', async e => {
     save(); render(); return;
   }
 
+  if (btn.dataset.unreconcile != null) {
+    const t = txns()[+btn.dataset.unreconcile];
+    if (t) { t.reconciled = false; save(); render(); }
+    return;
+  }
+
   if (btn.hasAttribute('data-accept-all')) {
     const ready = txns().filter(t => !t.reconciled && t.kind);
     if (!ready.length) {
@@ -2048,7 +2183,9 @@ document.addEventListener('click', async e => {
     const answer = await ask('Claimable share',
       'What share of this ' + fmt(amt(t.amount)) + ' can you claim?\n' +
       'Leave blank to use the usual ' + usual + '% for ' +
-      (t.kind === 'vehicle' ? 'vehicle costs' : 'general expenses') + '.',
+      (t.kind === 'vehicle' ? 'vehicle costs'
+        : t.kind === 'homeOffice' ? 'home office costs'
+          : 'general expenses') + '.',
       hasOwnClaim(t) ? String(t.claimPct) : '', 'Set');
     if (answer === null) return;
     const clean = String(answer).trim();
@@ -2433,7 +2570,7 @@ const plain = n => (n < 0 ? '(' + money.format(Math.abs(n)) + ')' : money.format
 
 function generalByCategory() {
   const totals = new Map();
-  for (const { r } of entriesOf('other')) {
+  for (const { r } of acceptedOf('other')) {
     if (r.include === false) continue;
     const key = String(r.category || '').trim() || 'Uncategorised';
     totals.set(key, (totals.get(key) || 0) + claimedFrom(r));
@@ -2512,7 +2649,7 @@ function buildReport() {
     notes.push('<strong>Tax deducted at source.</strong> ' + fmt(c.taxPaidTotal) +
       ' already deducted from the income marked (3) has been credited against the income tax calculated above.');
   }
-  if (c.oePerLine || c.vehPerLine) {
+  if (c.oePerLine || c.vehPerLine || c.hoPerLine) {
     notes.push('<strong>Partial claims.</strong> Some costs are only partly deductible and have been ' +
       'claimed at the share applying to each, rather than in full.');
   }

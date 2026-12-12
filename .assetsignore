@@ -1,0 +1,6 @@
+# Files that belong in the repo but should not be served to the web.
+README.md
+Tax App.command
+.gitignore
+.assetsignore
+wrangler.jsonc
