@@ -1,6 +1,8 @@
-# Cloudflare Pages serves these with every response.
+# Cloudflare serves these headers with every response.
 /*
   X-Frame-Options: DENY
   X-Content-Type-Options: nosniff
-  Referrer-Policy: no-referrer
+  # Google's sign-in checks where the request came from, so send the bare
+  # origin cross-site. No path, no query — nothing about what you were on.
+  Referrer-Policy: strict-origin-when-cross-origin
   Permissions-Policy: geolocation=(), camera=(), microphone=()
