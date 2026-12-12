@@ -43,7 +43,8 @@ Three things follow from that:
 - **It is not meaningfully backed up.** Time Machine copies the browser profile,
   but you cannot pull one app's figures back out of it.
 
-That is why **Export** matters — it is the only copy you control.
+That is why **Export** matters, and why **Backup and sync** below is worth
+turning on — between them they are the only copies you control.
 
 ### Export
 
@@ -72,6 +73,49 @@ Fill in **Your Details** under the gear icon — name, trading name, IRD number,
 and whether you are GST registered — and they appear at the head of the
 statement. The GST tick only changes the wording of the note; the app does not
 calculate GST.
+
+## Backup and sync
+
+**Export** gives you a file you have to remember to make. **Backup & Sync**,
+under the gear icon, does the same job on its own: it keeps a copy of your books
+in your own Google Drive, so a dead Mac costs you nothing and your phone sees
+the same figures.
+
+Press **Connect Google Drive** and sign in. From then on the app writes two
+files to your Drive:
+
+| File | |
+|---|---|
+| `taxtile-books.json` | every tax year, your rules, invoices and settings |
+| `taxtile-budget.json` | the Budget page, kept separate as it always is |
+
+They are ordinary files in your Drive. You can open, download or delete them
+yourself, and the app never sees anything else in there — it asks only for the
+`drive.file` scope, which grants it the files it created and nothing more.
+
+### How it decides what to do
+
+Every save queues a sync a few seconds later, and opening the app pulls anything
+another device left. On each file the app compares what changed here against
+what changed in Drive:
+
+- changed here only → **push**
+- changed in Drive only → **pull**
+- changed in both → it stops and asks, offering *keep what is on this device*,
+  *keep what is in Drive*, or *leave it for now*
+
+It never merges the two silently. The cloud pill in the top bar shows where
+things stand; press it to sync immediately.
+
+### What this adds
+
+The app loads one script from Google, `accounts.google.com/gsi/client`, which is
+what puts the sign-in window on screen. It is the only code in the app that
+comes from anywhere else. Nothing else leaves the machine: your figures go to
+your Drive and nowhere else.
+
+**Disconnect** stops the syncing and forgets the sign-in. It leaves the two
+files sitting in your Drive — delete them there if you want them gone.
 
 ## Tax years
 
@@ -451,3 +495,4 @@ not included, the same as the spreadsheet.
 | `budget.js` | the Budget page, kept separate from the tax code |
 | `styles.css` | all styling |
 | `app.js` | tax rates, calculations, pages, storage |
+| `sync.js` | the Google Drive backup |

@@ -425,6 +425,7 @@ function migrate(saved) {
 
 function save() {
   try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) { /* private mode */ }
+  if (typeof syncSoon === 'function') syncSoon();
 }
 
 /* Everything on the four pages belongs to the open year. */
@@ -1651,6 +1652,7 @@ pages.rules = function () {
     '<p>Your details, and the rules that classify things for you as they come in.</p></div>' +
 
     details +
+    (typeof syncPanel === 'function' ? syncPanel() : '') +
     invoicing +
 
     '<div class="tabs" role="tablist">' +
@@ -1763,6 +1765,8 @@ function render() {
   settingsBtn.classList.toggle('on', state.page === 'rules');
 
   renderYears();
+  const pill = document.getElementById('syncPill');
+  if (pill && typeof paintSyncPill === 'function') paintSyncPill(pill);
   refresh();
 
   if (keep) {
@@ -2789,4 +2793,5 @@ function checkEnvironment() {
 function boot() {
   checkEnvironment();
   render();
+  if (typeof syncOnStart === 'function') syncOnStart();
 }

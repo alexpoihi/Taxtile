@@ -87,6 +87,7 @@ function loadBudget() {
 
 function saveBudget() {
   try { localStorage.setItem(BUDGET_KEY, JSON.stringify(budgetState)); } catch (e) { /* private mode */ }
+  if (typeof syncSoon === 'function') syncSoon();
 }
 
 function budgetAt(path) {
