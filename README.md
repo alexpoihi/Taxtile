@@ -25,7 +25,8 @@ Browsers keep saved data per address, so a double-clicked `index.html` and
 and the app says so in an orange bar across the top.
 
 If you entered figures that way before switching, use **Export** there and
-**Import** at `localhost:5400` to carry them across.
+**Settings → Backup & Sync → Restore From a Backup** at `localhost:5400` to
+carry them across.
 
 ### Where your figures are kept
 
@@ -51,7 +52,8 @@ turning on — between them they are the only copies you control.
 **Export** asks which you want:
 
 **JSON backup** — every tax year, your rules and your settings in one file.
-**Import** reads it straight back. Worth doing after a solid session of entry,
+**Restore From a Backup**, on the Backup & Sync tab of Settings, reads it
+straight back. Worth doing after a solid session of entry,
 since browser storage is wiped by "clear browsing data". If the app ever detects
 that saving is blocked, it says so in that same orange bar instead of losing
 your work quietly.
@@ -77,7 +79,7 @@ calculate GST.
 ## Backup and sync
 
 **Export** gives you a file you have to remember to make. **Backup & Sync**,
-under the gear icon, does the same job on its own: it keeps a copy of your books
+a tab under the gear icon, does the same job on its own: it keeps a copy of your books
 in your own Google Drive, so a dead Mac costs you nothing and your phone sees
 the same figures.
 
@@ -115,8 +117,9 @@ what changed in Drive:
 - changed in both → it stops and asks, offering *keep what is on this device*,
   *keep what is in Drive*, or *leave it for now*
 
-It never merges the two silently. The cloud pill in the top bar shows where
-things stand; press it to sync immediately.
+It never merges the two silently. The cloud button in the top bar shows where
+things stand — green tick synced, red cloud not — and hovering it says in words.
+Press it to sync immediately.
 
 ### What this adds
 
@@ -311,8 +314,8 @@ invoice numbering. These print at the head and foot of every invoice.
 file. It prints at the top of every invoice. Whatever you give it is scaled down
 to invoice size and re-encoded before being stored, so a photo-sized file is
 fine and will not fill up the few megabytes the browser allows. Dropping an
-image anywhere while Settings is open sets the logo; drop one elsewhere and the
-app says where it should go rather than ignoring it.
+image anywhere while the Your Details tab is open sets the logo; drop one
+elsewhere and the app says where it should go rather than ignoring it.
 
 ## Budget
 
@@ -377,10 +380,10 @@ the banner it leaves behind.
 
 ### Budget categories
 
-Under the gear icon, **Settings** has two tabs. **Reconciliation** holds the
-rules that classify bank lines for your tax books. **Budget** holds a separate
-set that name what you spend on: *when the company contains* `NEW WORLD`, *call
-it* `Groceries`.
+Under the gear icon, the **Rules** tab of Settings splits in two.
+**Reconciliation** holds the rules that classify bank lines for your tax books.
+**Budget** holds a separate set that name what you spend on: *when the company
+contains* `NEW WORLD`, *call it* `Groceries`.
 
 They run as a statement comes in, and **Apply to every table** runs them over
 everything already imported. A transaction that already has a category is left
@@ -423,7 +426,8 @@ line that already has a classification. The sidebar shows how many are waiting.
 
 ### Rules
 
-Rules live behind the **gear icon** in the top bar, to the left of Export.
+Rules live under **Settings → Rules**, behind the **gear icon** at the far
+right of the top bar.
 
 They match text in the payee or description and classify the line for you —
 `Z ENERGY` → Vehicle / Fuel.
@@ -476,7 +480,11 @@ change any calculation. Two worth knowing:
 
 - **Print** produces a clean one-document summary (the nav and buttons drop out),
   which saves to PDF from the print dialog.
-- **Reset** clears every year and restores the starting figures.
+- **The cloud button** in the top bar is the whole sync status: a green tick
+  means Drive has the latest, a red cloud means it does not. Press it to sync
+  now, or to connect Drive if you have not.
+- **The gear** at the far right opens Settings, which has a tab each for Your
+  Details, Invoicing, Backup & Sync and Rules.
 
 ## Tax rates
 

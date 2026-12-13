@@ -502,15 +502,17 @@ async function disconnectDrive() {
  * What you see
  * ------------------------------------------------------------------ */
 
+/* One button in the top bar, so it has to say everything in a glyph: a cloud
+   with a green tick when Drive has the latest, a red cloud when it does not. */
+const CLOUD = '<path d="M17.5 19H7a4.5 4.5 0 0 1-.5-9 6 6 0 0 1 11.6 1.5A3.75 3.75 0 0 1 17.5 19z"/>';
+
+const syncSvg = inner =>
+  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" ' +
+  'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + inner + '</svg>';
+
 const SYNC_ICON = {
-  cloud: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" ' +
-    'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
-    '<path d="M17.5 19H7a4.5 4.5 0 0 1-.5-9 6 6 0 0 1 11.6 1.5A3.75 3.75 0 0 1 17.5 19z"/></svg>',
-  tick: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" ' +
-    'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg>',
-  warn: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" ' +
-    'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
-    '<path d="M12 9v4M12 17h.01M10.3 3.9L2.4 18a2 2 0 0 0 1.7 3h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg>'
+  cloud: syncSvg(CLOUD),
+  cloudTick: syncSvg(CLOUD + '<path d="M9.2 13.5l2 2 3.6-4" stroke-width="2.1"/>')
 };
 
 const sinceText = t => {
@@ -524,23 +526,23 @@ const sinceText = t => {
 };
 
 function paintSyncPill(el) {
-  if (!syncMeta.connected) {
-    el.className = 'sync-pill';
-    el.title = 'Your books are only on this device';
-    el.innerHTML = SYNC_ICON.cloud + '<span>Not backed up</span>';
-    return;
-  }
   const s = syncStatus.state;
-  el.className = 'sync-pill on' + (s === 'error' || s === 'conflict' ? ' bad' : '') +
-    (s === 'working' ? ' busy' : '');
-  el.title = syncStatus.text || ('Synced with Drive as ' + (syncMeta.email || 'your account'));
-  el.innerHTML =
-    (s === 'error' || s === 'conflict' ? SYNC_ICON.warn : s === 'working' ? SYNC_ICON.cloud : SYNC_ICON.tick) +
-    '<span>' + esc(
-      s === 'working' ? 'Syncing…'
-        : s === 'conflict' ? 'Needs a decision'
-          : s === 'error' ? 'Sync problem'
-            : 'Synced ' + sinceText(syncMeta.lastSync)) + '</span>';
+  const bad = !syncMeta.connected || s === 'error' || s === 'conflict';
+  const working = syncMeta.connected && s === 'working';
+
+  el.className = 'icon sync-cloud ' + (bad ? 'bad' : working ? 'busy' : 'ok');
+  el.innerHTML = bad || working ? SYNC_ICON.cloud : SYNC_ICON.cloudTick;
+
+  const label = !syncMeta.connected
+    ? 'Not backed up — your books are only on this device. Click to connect Google Drive.'
+    : working ? 'Syncing…'
+      : s === 'conflict' ? (syncStatus.text || 'Needs a decision')
+        : s === 'error' ? (syncStatus.text || 'Sync problem')
+          : 'Synced ' + sinceText(syncMeta.lastSync) +
+            ' as ' + (syncMeta.email || 'your Google account');
+
+  el.title = label;
+  el.setAttribute('aria-label', 'Backup and sync — ' + label);
 }
 
 /* The card on the Settings page. */
@@ -580,7 +582,16 @@ function syncPanel() {
     '</div>' +
 
     (connected ? '<div class="lines">' + files + '</div>' : '') +
-    '</div>';
+    '</div>' +
+
+    /* The one way back in from an exported JSON backup, now that the top bar
+       no longer carries an Import button. */
+    '<div class="card"><div class="card-head"><h2>Restore From a Backup</h2>' +
+    '<span class="sub">Reads a JSON file made by Export</span><div class="spacer"></div>' +
+    '<button type="button" class="mini" data-action="import">Choose a file…</button></div>' +
+    '<div class="card-body"><p class="note" style="margin:0">This replaces every tax year, ' +
+    'rule and setting on this device with what is in the file. Export first if you are not ' +
+    'sure you want to lose what is here.</p></div></div>';
 }
 
 document.addEventListener('click', async e => {

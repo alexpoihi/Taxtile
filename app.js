@@ -1647,27 +1647,58 @@ pages.rules = function () {
     '<span class="note">Printed on every invoice, under Terms</span></div>' +
     '</div></div>';
 
-  return '' +
-    '<div class="page-head"><h1>Settings</h1>' +
-    '<p>Your details, and the rules that classify things for you as they come in.</p></div>' +
+  const tab = settingsTab();
 
-    details +
-    (typeof syncPanel === 'function' ? syncPanel() : '') +
-    invoicing +
-
+  const tabs =
     '<div class="tabs" role="tablist">' +
-    [['reconcile', 'Reconciliation'], ['budget', 'Budget']].map(([k, label]) =>
+    SETTINGS_TABS.map(([k, label]) =>
       '<button type="button" class="tab" role="tab" data-settings-tab="' + k + '"' +
-      (settingsTab() === k ? ' aria-selected="true"' : '') + '>' +
+      (tab === k ? ' aria-selected="true"' : '') + '>' +
+      '<span class="tab-label">' + label + '</span></button>').join('') +
+    '</div>';
+
+  /* Rules is two kinds of rule, so it keeps a second row of tabs of its own. */
+  const rules =
+    '<div class="tabs tabs-sub" role="tablist">' +
+    [['reconcile', 'Reconciliation'], ['budget', 'Budget']].map(([k, label]) =>
+      '<button type="button" class="tab" role="tab" data-rules-tab="' + k + '"' +
+      (rulesTab() === k ? ' aria-selected="true"' : '') + '>' +
       '<span class="tab-label">' + label + '</span></button>').join('') +
     '</div>' +
-
-    (settingsTab() === 'budget'
+    (rulesTab() === 'budget'
       ? (typeof budgetRulesPanel === 'function' ? budgetRulesPanel() : '')
       : reconcileRulesPanel());
+
+  const body =
+    tab === 'invoicing' ? invoicing
+      : tab === 'sync' ? (typeof syncPanel === 'function' ? syncPanel() : '')
+        : tab === 'rules' ? rules
+          : details;
+
+  return '' +
+    '<div class="page-head"><h1>Settings</h1>' +
+    '<p>' + esc(SETTINGS_BLURB[tab]) + '</p></div>' +
+    tabs + body;
 };
 
-const settingsTab = () => (state.settingsTab === 'budget' ? 'budget' : 'reconcile');
+const SETTINGS_TABS = [
+  ['details', 'Your Details'],
+  ['invoicing', 'Invoicing'],
+  ['sync', 'Backup & Sync'],
+  ['rules', 'Rules']
+];
+
+const SETTINGS_BLURB = {
+  details: 'Who the return is for, and what heads your invoices.',
+  invoicing: 'How your invoices are numbered, paid and worded.',
+  sync: 'Where the copy that outlives this machine is kept.',
+  rules: 'What classifies things for you as they come in.'
+};
+
+const settingsTab = () =>
+  SETTINGS_TABS.some(t => t[0] === state.settingsTab) ? state.settingsTab : 'details';
+
+const rulesTab = () => (state.rulesTab === 'budget' ? 'budget' : 'reconcile');
 
 function reconcileRulesPanel() {
   const rows = state.rules.map((r, i) => {
@@ -1786,7 +1817,7 @@ function renderYears() {
   const labels = Object.keys(state.years).sort((a, b) => yearEnding(b) - yearEnding(a));
   yearSelect.innerHTML =
     labels.map(l => '<option value="' + esc(l) + '"' + (l === state.activeYear ? ' selected' : '') + '>' +
-      esc(l) + ' · ' + esc(yearSpan(l)) + '</option>').join('');
+      esc(l) + '</option>').join('');
   document.getElementById('deleteYear').disabled = labels.length < 2;
 }
 
@@ -2038,6 +2069,11 @@ document.addEventListener('click', async e => {
     return;
   }
 
+  if (btn.dataset.rulesTab) {
+    state.rulesTab = btn.dataset.rulesTab; save(); render();
+    return;
+  }
+
   if (btn.dataset.page) {
     state.page = btn.dataset.page; queueLimit = 25; save(); render();
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -2140,7 +2176,7 @@ document.addEventListener('click', async e => {
     await notify(existing ? 'Rule updated' : 'Rule saved',
       'Lines containing “' + match + '” → ' + as + '.\n\n' +
       (n ? n + ' waiting line' + (n === 1 ? '' : 's') + ' now classified.' : 'No other waiting lines matched.') +
-      '\n\nYour rules live behind the gear icon, top right.');
+      '\n\nYour rules live under Settings → Rules, behind the gear icon in the top right.');
     return;
   }
 
@@ -2224,7 +2260,7 @@ document.addEventListener('click', async e => {
         body: 'A PDF income statement summarises this year for Inland Revenue, ' +
           'an accountant or a bank.\n\n' +
           'A JSON backup holds every tax year, your rules and your settings, and can be ' +
-          'imported back into the app.',
+          'restored from Settings → Backup & Sync.',
         ok: 'PDF income statement',
         alt: 'JSON backup',
         cancel: 'Cancel'
@@ -2234,14 +2270,6 @@ document.addEventListener('click', async e => {
       break;
     }
     case 'import': document.getElementById('importFile').click(); break;
-    case 'reset':
-      if (await confirmBox('Start again',
-        'Clear every tax year and go back to the starting figures? This cannot be undone.', 'Clear everything')) {
-        try { localStorage.removeItem(STORAGE_KEY); localStorage.removeItem(LEGACY_KEY); } catch (err) { /* ignore */ }
-        state = defaults();
-        render();
-      }
-      break;
   }
 });
 
@@ -2448,7 +2476,10 @@ const draggingImage = e => {
   return false;
 };
 
-const logoDrop = e => draggingImage(e) && state.page === 'rules';
+/* The logo lives on the Your Details tab, so that is the only place a
+   dragged image has anywhere to land. */
+const onLogoTab = () => state.page === 'rules' && settingsTab() === 'details';
+const logoDrop = e => draggingImage(e) && onLogoTab();
 
 const showDrop = (on, asLogo) => {
   dropOverlay.classList.toggle('on', on);
@@ -2492,9 +2523,9 @@ window.addEventListener('drop', e => {
   /* An image goes to the logo when you are on Settings; anywhere else it is
      not something this app has a use for, so say so rather than ignore it. */
   if (/^image\//.test(files[0].type)) {
-    if (state.page === 'rules') readLogoFile(files[0]);
+    if (onLogoTab()) readLogoFile(files[0]);
     else notify('Nothing to do with an image here',
-      'To set your logo, open Settings with the gear icon and drop it there.');
+      'To set your logo, open Settings with the gear icon, go to Your Details, and drop it there.');
     return;
   }
   if (files.length > 1) {
@@ -2784,7 +2815,8 @@ function checkEnvironment() {
 
   if (!storageWorks) {
     notes.push('<strong>This browser will not save your figures.</strong> Nothing you type will survive ' +
-      'closing the tab. Use <strong>Export</strong> before you leave, and <strong>Import</strong> to pick the work back up.');
+      'closing the tab. Use <strong>Export</strong> before you leave, and restore it from ' +
+      'Settings → Backup &amp; Sync to pick the work back up.');
   }
 
   if (notes.length) { el.innerHTML = notes.join('<br><br>'); el.hidden = false; }

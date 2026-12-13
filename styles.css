@@ -607,6 +607,13 @@ td.num.in { color: var(--good); font-weight: 650; }
 
 .tab-blurb { color: var(--ink-soft); margin: 0 0 16px; }
 
+/* A second row under a first one — Rules splits into two kinds. Lighter, so
+   the hierarchy between the two rows reads at a glance. */
+.tabs-sub { border-bottom: 0; gap: 2px; margin: -6px 0 14px; }
+.tabs-sub .tab { padding: 6px 10px 7px; border-bottom-width: 2px; }
+.tabs-sub .tab-label { font-size: 12.5px; font-weight: 600; }
+
+
 /* ---------- a row that came from the bank ---------- */
 
 .payee-cell { display: flex; align-items: center; gap: 6px; }
@@ -1279,25 +1286,14 @@ tr[data-drag-row].drop-below td { box-shadow: inset 0 -2px 0 var(--accent); }
 
 /* ---------- backup & sync ---------- */
 
-.sync-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  background: rgba(255, 255, 255, .08);
-  border: 1px solid rgba(255, 255, 255, .16);
-  color: #9fc0c6;
-  border-radius: 20px;
-  padding: 5px 11px 5px 9px;
-  font: inherit;
-  font-size: 12px;
-  cursor: pointer;
-  white-space: nowrap;
-}
-.sync-pill svg { width: 14px; height: 14px; flex: none; }
-.sync-pill:hover { background: rgba(255, 255, 255, .16); color: #e9f2f3; }
-.sync-pill.on { color: #7ae0b0; border-color: rgba(122, 224, 176, .35); }
-.sync-pill.bad { color: #ffb4a8; border-color: rgba(255, 180, 168, .4); }
-.sync-pill.busy svg { animation: sync-spin 1.4s linear infinite; }
+/* The top-bar button. It inherits the shape of the other icon buttons and
+   says the rest with colour: green tick when Drive has the latest, red
+   cloud when it does not. */
+.sync-cloud.ok { color: #2fd18c; border-color: rgba(47, 209, 140, .4); }
+.sync-cloud.ok:hover { background: rgba(47, 209, 140, .18); }
+.sync-cloud.bad { color: #ff7f6d; border-color: rgba(255, 127, 109, .45); }
+.sync-cloud.bad:hover { background: rgba(255, 127, 109, .18); }
+.sync-cloud.busy svg { animation: sync-spin 1.4s linear infinite; }
 
 @keyframes sync-spin {
   from { opacity: .4; }
@@ -1307,8 +1303,4 @@ tr[data-drag-row].drop-below td { box-shadow: inset 0 -2px 0 var(--accent); }
 
 .note.sync-bad { color: var(--bad); }
 
-@media (max-width: 860px) {
-  .sync-pill span { display: none; }
-  .sync-pill { padding: 5px 8px; }
-}
-@media print { .sync-pill { display: none !important; } }
+@media print { .sync-cloud { display: none !important; } }
