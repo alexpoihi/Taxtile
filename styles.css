@@ -131,9 +131,26 @@ body {
 
 /* The drawer, and the button that opens it, belong to small screens only.
    On a desktop the nav is simply the left-hand column it always was. */
-.tools button.menu-btn { display: none; }
 .nav-head, .nav-tools, .nav-tools-gap { display: none; }
 .nav-scrim { display: none; }
+
+/* It sits at the head of the bar, left of the mark, where a thumb reaches
+   and where every other app on the phone puts it. */
+.menu-btn {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  background: rgba(255, 255, 255, .1);
+  border: 1px solid rgba(255, 255, 255, .16);
+  color: #e9f2f3;
+  border-radius: 6px;
+  padding: 6px 7px;
+  cursor: pointer;
+}
+.menu-btn svg { width: 17px; height: 17px; display: block; }
+.menu-btn:hover { background: rgba(255, 255, 255, .18); }
+@media print { .menu-btn { display: none !important; } }
 
 /* ---------- layout ---------- */
 
@@ -504,7 +521,7 @@ input[type="checkbox"] { accent-color: var(--accent); width: 15px; height: 15px;
 
   /* Export and Print move into the drawer, where there is room for them. */
   .tools button[data-action] { display: none; }
-  .tools button.menu-btn { display: inline-flex; }
+  .menu-btn { display: inline-flex; }
 
   /* ---- the drawer ---- */
 

@@ -18,6 +18,6 @@
   Cache-Control: no-cache
   Service-Worker-Allowed: /
 
-# The only files here whose contents never change.
-/icons/*
-  Cache-Control: public, max-age=604800
+# The icons are NOT given a long cache. A home screen icon is read once, when
+# the app is installed, and a week-old copy served at that moment is a week of
+# the wrong icon with no way to refresh it short of reinstalling.

@@ -37,11 +37,12 @@ icon, its own place in the app switcher.
 
 It is the same code and the same pages, laid out for the width:
 
-- The left-hand nav becomes a drawer. The **three-line button at the top right**
-  slides it in; choosing a page, tapping the dimmed page behind it, or pressing
-  Escape puts it away. Tax to pay sits at its head, and **Export** and **Print**
-  at its foot, since the top bar has no room for them.
-- The top bar keeps the year, the sync cloud, the gear and the menu button.
+- The left-hand nav becomes a drawer. The **three-line button at the top left**,
+  beside the mark, slides it in; choosing a page, tapping the dimmed page behind
+  it, or pressing Escape puts it away. Tax to pay sits at its head, and
+  **Export** and **Print** at its foot, since the top bar has no room for them.
+- The top bar keeps the menu button and the year on the left, the sync cloud and
+  the gear on the right.
 - Fields are set at 16px, because anything smaller makes iOS zoom the page in
   the moment you tap one and never zoom back out.
 - Reordering rows by dragging is a mouse gesture, so those grips are not drawn

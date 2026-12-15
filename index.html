@@ -6,7 +6,7 @@
 <title>Taxtile</title>
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <link rel="mask-icon" href="logo.svg" color="#2ad49b">
-<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png">
 <meta name="theme-color" content="#11313a">
 <meta name="description" content="Income, expenses, tax, invoices and budget for a New Zealand sole trader.">
 
@@ -49,6 +49,12 @@
 </div>
 
 <header class="topbar">
+  <button type="button" class="menu-btn" id="menuBtn"
+          aria-label="Menu" aria-controls="nav" aria-expanded="false"
+          title="Menu"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none"
+      stroke="currentColor" stroke-width="2" stroke-linecap="round">
+      <path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+
   <div class="brand">
     <img class="brand-logo" src="logo.svg" alt="">
     <span class="brand-name">taxtile</span>
@@ -85,11 +91,6 @@
         <circle cx="12" cy="12" r="3"/>
         <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.6 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.6a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
       </svg></button>
-    <button type="button" class="icon menu-btn" id="menuBtn"
-            aria-label="Menu" aria-controls="nav" aria-expanded="false"
-            title="Menu"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none"
-        stroke="currentColor" stroke-width="2" stroke-linecap="round">
-        <path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
     <input type="file" id="importFile" accept=".json,application/json" hidden>
   </div>
 

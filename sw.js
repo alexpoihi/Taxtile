@@ -13,7 +13,7 @@
 
 'use strict';
 
-const CACHE = 'taxtile-shell-v1';
+const CACHE = 'taxtile-shell-v2';
 
 /* The files the app cannot open without. */
 const SHELL = [
