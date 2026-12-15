@@ -49,16 +49,16 @@
 </div>
 
 <header class="topbar">
+  <div class="brand">
+    <img class="brand-logo" src="logo.svg" alt="">
+    <span class="brand-name">taxtile</span>
+  </div>
+
   <button type="button" class="menu-btn" id="menuBtn"
           aria-label="Menu" aria-controls="nav" aria-expanded="false"
           title="Menu"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none"
       stroke="currentColor" stroke-width="2" stroke-linecap="round">
       <path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
-
-  <div class="brand">
-    <img class="brand-logo" src="logo.svg" alt="">
-    <span class="brand-name">taxtile</span>
-  </div>
 
   <div class="year-picker">
     <select id="yearSelect" title="Tax year"></select>
@@ -101,6 +101,9 @@
 <div class="shell">
   <nav class="sidebar" id="nav">
     <div class="nav-head">
+      <!-- The year picker itself is moved in here on a narrow screen, so
+           there is only ever one of it. See placeYearPicker in app.js. -->
+      <div class="nav-year" id="navYear"></div>
       <span class="nav-head-label">Tax to pay</span>
       <strong class="nav-head-value" data-calc="income.tax">—</strong>
     </div>

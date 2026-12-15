@@ -48,17 +48,31 @@ body {
 
 /* ---------- top bar ---------- */
 
+/* Installed on a phone, the app is drawn behind the status bar — the clock,
+   the battery, the signal — so the bar has to hold its own height clear of
+   them. env() is zero everywhere else, so this costs a desktop nothing. */
 .topbar {
   display: flex;
   align-items: center;
   gap: 18px;
   padding: 0 20px;
-  height: 58px;
+  padding-top: env(safe-area-inset-top);
+  padding-left: max(20px, env(safe-area-inset-left));
+  padding-right: max(20px, env(safe-area-inset-right));
+  height: calc(58px + env(safe-area-inset-top));
   background: #11313a;
   color: #e9f2f3;
   position: sticky;
   top: 0;
   z-index: 20;
+}
+
+/* When the orange bar is showing it is the thing under the status bar, and
+   the top bar below it must go back to its plain height. */
+.notice:not([hidden]) { padding-top: calc(10px + env(safe-area-inset-top)); }
+.notice:not([hidden]) ~ .topbar {
+  padding-top: 0;
+  height: 58px;
 }
 
 .brand { display: flex; align-items: center; gap: 9px; }
@@ -500,20 +514,18 @@ input[type="checkbox"] { accent-color: var(--accent); width: 15px; height: 15px;
   .topbar {
     gap: 8px;
     padding: 0 10px;
+    padding-top: env(safe-area-inset-top);
     padding-left: max(10px, env(safe-area-inset-left));
     padding-right: max(10px, env(safe-area-inset-right));
-    height: 54px;
+    height: calc(54px + env(safe-area-inset-top));
   }
+  .notice:not([hidden]) ~ .topbar { padding-top: 0; height: 54px; }
 
   /* The mark alone carries the brand; the word costs room the year picker
      and the three icons need more. */
   .brand-name { display: none; }
   .brand-logo { width: 23px; height: 23px; }
   .brand { gap: 0; }
-
-  .year-picker select { padding: 6px; font-size: 12px; }
-  /* Adding and deleting a year are desk jobs — they stay on the desktop. */
-  #newYear, #deleteYear { display: none; }
 
   .headline { line-height: 1; }
   .headline-label { display: none; }
@@ -572,6 +584,28 @@ input[type="checkbox"] { accent-color: var(--accent); width: 15px; height: 15px;
     margin-bottom: 4px;
     border-bottom: 1px solid var(--line);
   }
+
+  /* The year picker, moved in from the top bar. It arrives wearing the dark
+     bar's colours, which would be invisible on a white panel. */
+  .nav-year { display: flex; margin-bottom: 12px; }
+  .nav-year .year-picker { flex: 1; gap: 6px; }
+  .nav-year .year-picker select {
+    flex: 1;
+    background: #fff;
+    border-color: var(--line);
+    color: var(--ink);
+    font-size: 15px;
+    font-weight: 600;
+    padding: 9px 10px;
+  }
+  .nav-year .year-picker select:focus { outline: 2px solid var(--accent); }
+  .nav-year .year-picker button { color: var(--ink-faint); padding: 7px; }
+  .nav-year .year-picker button:hover:not(:disabled) {
+    background: var(--line-soft);
+    color: var(--ink);
+  }
+  .nav-year #newYear:hover { color: var(--accent); }
+  .nav-year #deleteYear:hover:not(:disabled) { color: var(--bad); }
   .nav-head-label {
     display: block;
     font-size: 11px;
@@ -632,8 +666,8 @@ input[type="checkbox"] { accent-color: var(--accent); width: 15px; height: 15px;
   .cell.amount { padding-left: 2px; padding-right: 4px; }
 }
 
-/* A phone held in portrait, rather than a narrow window on a desktop. */
-@media (max-width: 380px) {
+/* Only the very narrowest phones still have to give up the headline. */
+@media (max-width: 340px) {
   .headline { display: none; }
 }
 

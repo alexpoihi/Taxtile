@@ -1807,14 +1807,37 @@ nav.addEventListener('click', e => {
   if (e.target.closest('button')) setNav(false);
 });
 
+/* The year picker is one control, not two. On a narrow screen it moves into
+   the head of the drawer, where it has the width to be read and pressed; on a
+   wide one it goes back to the spot in the top bar it came from. Moving the
+   element itself keeps a single #yearSelect, which is what the rest of the
+   app talks to. */
+const yearPicker = document.querySelector('.year-picker');
+const navYear = document.getElementById('navYear');
+const yearHome = { parent: yearPicker.parentNode, before: yearPicker.nextSibling };
+
+function placeYearPicker(narrow) {
+  if (narrow) {
+    if (yearPicker.parentNode !== navYear) navYear.appendChild(yearPicker);
+  } else if (yearPicker.parentNode !== yearHome.parent) {
+    yearHome.parent.insertBefore(yearPicker, yearHome.before);
+  }
+}
+
 /* Turned to landscape, or a window widened, and the nav is a column again —
    it must not be left holding the open state it had as a drawer. The media
    query is the same one the stylesheet uses, so the two cannot disagree. */
 const wideEnough = window.matchMedia('(min-width: 861px)');
-const dropDrawer = m => { if (m.matches) setNav(false); };
 
-if (wideEnough.addEventListener) wideEnough.addEventListener('change', dropDrawer);
-else if (wideEnough.addListener) wideEnough.addListener(dropDrawer);   // older Safari
+const fitToWidth = m => {
+  if (m.matches) setNav(false);
+  placeYearPicker(!m.matches);
+};
+
+if (wideEnough.addEventListener) wideEnough.addEventListener('change', fitToWidth);
+else if (wideEnough.addListener) wideEnough.addListener(fitToWidth);   // older Safari
+
+placeYearPicker(!wideEnough.matches);
 
 function render() {
   // Hold the caret still: a re-render while typing must not lose the field.
