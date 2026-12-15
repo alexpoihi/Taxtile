@@ -1212,10 +1212,17 @@ tr[data-drag-row].drop-below td { box-shadow: inset 0 -2px 0 var(--accent); }
 
 .b-savings { min-width: 440px; }
 .b-savings th { font-size: 10px; }
-.b-savings th.num, .b-savings td.num { padding-left: 10px; white-space: nowrap; }
+
+/* The table meets the card's edge, so the cells carry the whole gutter —
+   without this the headings and the figures sit on the border. */
+.b-savings th, .b-savings td { padding-left: 12px; padding-right: 12px; }
+.b-savings th.num, .b-savings td.num { padding-left: 20px; white-space: nowrap; }
+.b-savings th:first-child, .b-savings td:first-child { padding-left: 16px; }
+.b-savings th:last-child, .b-savings td:last-child { padding-right: 16px; }
+
 .b-sv-name { min-width: 170px; }
 .b-sv-net td { background: #fafcfd; font-weight: 650; border-bottom: 1px solid var(--line); }
-.b-sv-controls { display: flex; align-items: center; gap: 4px; padding: 0 5px 6px; }
+.b-sv-controls { display: flex; align-items: center; gap: 4px; padding: 0 0 6px; }
 .b-sv-controls .b-money { flex: 1; }
 .b-sv-freq { width: auto; font-size: 12px; }
 .b-sv-badge {
