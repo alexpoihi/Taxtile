@@ -2,11 +2,21 @@
 <html lang="en-NZ">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Taxtile</title>
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <link rel="mask-icon" href="logo.svg" color="#2ad49b">
-<meta name="theme-color" content="#07140f">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="theme-color" content="#11313a">
+<meta name="description" content="Income, expenses, tax, invoices and budget for a New Zealand sole trader.">
+
+<!-- Installed on a phone it runs as its own app, not a tab. -->
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Taxtile">
+
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -75,13 +85,25 @@
         <circle cx="12" cy="12" r="3"/>
         <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.6 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.6a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
       </svg></button>
+    <button type="button" class="icon menu-btn" id="menuBtn"
+            aria-label="Menu" aria-controls="nav" aria-expanded="false"
+            title="Menu"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none"
+        stroke="currentColor" stroke-width="2" stroke-linecap="round">
+        <path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
     <input type="file" id="importFile" accept=".json,application/json" hidden>
   </div>
 
 </header>
 
+<div class="nav-scrim" id="navScrim"></div>
+
 <div class="shell">
   <nav class="sidebar" id="nav">
+    <div class="nav-head">
+      <span class="nav-head-label">Tax to pay</span>
+      <strong class="nav-head-value" data-calc="income.tax">—</strong>
+    </div>
+
     <button type="button" class="nav-item" data-page="income">
       <span class="nav-label">Income</span>
       <span class="nav-sub" data-calc="nav.income">—</span>
@@ -112,6 +134,13 @@
       <span class="nav-label">Budget</span>
       <span class="nav-sub" data-calc="nav.budget">—</span>
     </button>
+
+    <!-- On a phone the top bar has no room for these, so they live here. -->
+    <div class="nav-gap nav-tools-gap"></div>
+    <div class="nav-tools">
+      <button type="button" class="nav-tool" data-action="export">Export</button>
+      <button type="button" class="nav-tool" data-action="print">Print</button>
+    </div>
   </nav>
 
   <main class="content" id="page"></main>
@@ -122,5 +151,30 @@
 <script src="budget.js"></script>
 <script src="sync.js"></script>
 <script>boot()</script>
+
+<script>
+/* Registering the worker is what makes the app installable, and what lets it
+   open without a network. It is not needed for anything else, so a browser
+   without it — or a page opened straight from the file — simply goes on. */
+if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('sw.js').catch(() => { /* no offline, no harm */ });
+  });
+
+  /* A worker that has just taken over is serving newer files than the ones
+     this page is running, so pick them up rather than drift.
+
+     The very first worker claims a page that had no controller at all, and
+     that is not a new version — reloading there would reload every first
+     visit for nothing. */
+  const hadController = !!navigator.serviceWorker.controller;
+  let reloading = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!hadController || reloading) return;
+    reloading = true;
+    location.reload();
+  });
+}
+</script>
 </body>
 </html>

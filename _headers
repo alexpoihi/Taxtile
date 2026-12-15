@@ -6,3 +6,18 @@
   # origin cross-site. No path, no query — nothing about what you were on.
   Referrer-Policy: strict-origin-when-cross-origin
   Permissions-Policy: geolocation=(), camera=(), microphone=()
+  # Not "do not store" — "ask first". The browser keeps its copy and gets a
+  # cheap 304 when nothing changed, but a deploy is never a day late. The
+  # service worker is what makes the app work offline; the HTTP cache going
+  # stale would only ever make it work wrongly.
+  Cache-Control: no-cache
+
+# The worker decides when everything else is refreshed, so it must never be
+# the stale one. Browsers treat it specially too, but say so plainly.
+/sw.js
+  Cache-Control: no-cache
+  Service-Worker-Allowed: /
+
+# The only files here whose contents never change.
+/icons/*
+  Cache-Control: public, max-age=604800

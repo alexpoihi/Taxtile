@@ -114,9 +114,23 @@ function loadGis() {
   return gisReady;
 }
 
-async function getToken(interactive) {
-  if (accessToken && Date.now() < tokenExpiresAt - 60000) return accessToken;
+/* One request at a time. Two overlapping ones would trample each other's
+   callback on the shared token client, and a background sync landing on top
+   of a renewal is exactly the case this app runs into. */
+let tokenWait = null;
 
+function getToken(interactive) {
+  if (accessToken && Date.now() < tokenExpiresAt - 60000) return Promise.resolve(accessToken);
+  if (tokenWait && !interactive) return tokenWait;
+
+  const wait = requestToken(interactive);
+  tokenWait = wait;
+  const clear = () => { if (tokenWait === wait) tokenWait = null; };
+  wait.then(clear, clear);
+  return wait;
+}
+
+async function requestToken(interactive) {
   await loadGis();
   if (!tokenClient) {
     tokenClient = google.accounts.oauth2.initTokenClient({
@@ -131,6 +145,7 @@ async function getToken(interactive) {
       if (resp && resp.access_token) {
         accessToken = resp.access_token;
         tokenExpiresAt = Date.now() + (Number(resp.expires_in || 3600) * 1000);
+        scheduleRenewal();
         resolve(accessToken);
       } else {
         reject(new Error(resp && resp.error_description
@@ -151,6 +166,34 @@ async function getToken(interactive) {
 function forgetToken() {
   accessToken = '';
   tokenExpiresAt = 0;
+  clearTimeout(renewTimer);
+}
+
+/* ------------------------------------------------------------------ *
+ * Staying connected
+ *
+ * A Google access token lasts about an hour. Left alone, every sync after
+ * that hour would be a sign-in — so the token is renewed quietly a few
+ * minutes before it lapses, for as long as the app is connected. Google
+ * does the renewal in a hidden frame: no window, nothing to agree to.
+ *
+ * It can still fail — you signed out of Google, or a browser that blocks
+ * cross-site cookies (Safari, and anything on an iPhone) refuses to let
+ * Google recognise you quietly. Nothing is lost when it does: the books
+ * stay here, the cloud turns red, and one tap on it signs back in.
+ * ------------------------------------------------------------------ */
+
+let renewTimer = null;
+
+function scheduleRenewal() {
+  clearTimeout(renewTimer);
+  if (!syncMeta.connected || !tokenExpiresAt) return;
+
+  const ahead = tokenExpiresAt - Date.now() - 5 * 60 * 1000;
+  renewTimer = setTimeout(() => {
+    if (!syncMeta.connected) return;
+    getToken(false).catch(() => { /* the next sync asks properly */ });
+  }, Math.max(30000, ahead));
 }
 
 /* ------------------------------------------------------------------ *
@@ -465,8 +508,67 @@ let pushTimer = null;
 function syncSoon() {
   if (!syncMeta.connected) return;
   clearTimeout(pushTimer);
-  pushTimer = setTimeout(() => runSync(false), 4000);
+  pushTimer = setTimeout(() => { pushTimer = null; runSync(false); }, 4000);
 }
+
+/* A phone does not close an app, it freezes it. Anything still waiting on
+   that four-second pause would be frozen with it, so it goes now. */
+function flushPending() {
+  if (!pushTimer) return;
+  clearTimeout(pushTimer);
+  pushTimer = null;
+  runSync(false);
+}
+
+/* ------------------------------------------------------------------ *
+ * When it happens on its own
+ *
+ * Connected means connected: the app does not wait to be asked. It syncs
+ * on opening, whenever it is brought back to the front, every few minutes
+ * while you are looking at it, and the moment a connection comes back.
+ * The floor below keeps that from turning into a pointless drumbeat.
+ * ------------------------------------------------------------------ */
+
+const SYNC_EVERY = 5 * 60 * 1000;
+const SYNC_MIN_GAP = 45 * 1000;
+
+let lastAutoSync = 0;
+let pollTimer = null;
+
+function autoSync(force) {
+  if (!syncMeta.connected || syncing) return;
+  if (!force && Date.now() - lastAutoSync < SYNC_MIN_GAP) return;
+  lastAutoSync = Date.now();
+  runSync(false);
+}
+
+function startPolling() {
+  clearInterval(pollTimer);
+  if (!syncMeta.connected) return;
+  pollTimer = setInterval(() => {
+    if (document.visibilityState === 'visible') autoSync();
+  }, SYNC_EVERY);
+}
+
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden') { flushPending(); return; }
+  autoSync();
+});
+
+/* Shutting the app, or switching away on a phone, fires this when
+   visibilitychange is not guaranteed to run. */
+window.addEventListener('pagehide', flushPending);
+
+window.addEventListener('online', () => {
+  if (!syncMeta.connected) return;
+  setStatus('working', 'Back online — syncing…');
+  autoSync(true);
+});
+
+window.addEventListener('offline', () => {
+  if (!syncMeta.connected) return;
+  setStatus('error', 'No connection — your books are saved here and will go up when you are back online.');
+});
 
 async function connectDrive() {
   try {
@@ -475,6 +577,8 @@ async function connectDrive() {
     syncMeta.connected = true;
     syncMeta.email = await whoAmI();
     saveSyncMeta();
+    scheduleRenewal();
+    startPolling();
     await runSync(true);
     render();
   } catch (err) {
@@ -492,7 +596,10 @@ async function disconnectDrive() {
     try { google.accounts.oauth2.revoke(accessToken); } catch (e) { /* already gone */ }
   }
   forgetToken();
-  syncMeta = { connected: false, email: '', files: {} };
+  clearInterval(pollTimer);
+  clearTimeout(pushTimer);
+  pushTimer = null;
+  syncMeta = { connected: false, email: '', folderId: '', files: {} };
   saveSyncMeta();
   setStatus('idle', '');
   render();
@@ -605,8 +712,11 @@ document.addEventListener('click', async e => {
   if (btn.id === 'syncPill') { await runSync(true); render(); return; }
 });
 
-/* Pick up anything another device did, once, on opening. */
+/* Pick up anything another device did, and keep it up from there. */
 function syncOnStart() {
+  const el = document.getElementById('syncPill');
+  if (el) paintSyncPill(el);               // say where things stand before asking Drive
   if (!syncMeta.connected) return;
-  setTimeout(() => runSync(false), 1200);
+  startPolling();
+  setTimeout(() => autoSync(true), 1200);
 }

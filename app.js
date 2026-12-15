@@ -1765,6 +1765,56 @@ const nav = document.getElementById('nav');
 const pageEl = document.getElementById('page');
 const yearSelect = document.getElementById('yearSelect');
 const settingsBtn = document.getElementById('settingsBtn');
+const menuBtn = document.getElementById('menuBtn');
+const navScrim = document.getElementById('navScrim');
+
+/* ------------------------------------------------------------------ *
+ * The drawer
+ *
+ * On a phone the nav is not a column the layout can spare, so it slides in
+ * from the left when the three-line button is pressed. All of the sliding
+ * is CSS; this only says when it is open, and makes every way out of it
+ * work — the dimmed page behind it, Escape, and choosing a page.
+ * ------------------------------------------------------------------ */
+
+const navIsOpen = () => document.body.classList.contains('nav-open');
+
+function setNav(open) {
+  if (open === navIsOpen()) return;
+  document.body.classList.toggle('nav-open', open);
+  menuBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+
+  if (open) {
+    const first = nav.querySelector('.nav-item');
+    if (first) first.focus();
+  } else if (document.activeElement && nav.contains(document.activeElement)) {
+    menuBtn.focus();                        // never leave focus on a hidden panel
+  }
+}
+
+menuBtn.addEventListener('click', () => setNav(!navIsOpen()));
+navScrim.addEventListener('click', () => setNav(false));
+
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Escape' || !navIsOpen()) return;
+  if (document.getElementById('modal').classList.contains('on')) return;   // that is the modal's key
+  setNav(false);
+});
+
+/* Choosing a page is the whole point of the drawer, so it closes behind you.
+   Export and Print sit in there too, and both open something of their own. */
+nav.addEventListener('click', e => {
+  if (e.target.closest('button')) setNav(false);
+});
+
+/* Turned to landscape, or a window widened, and the nav is a column again —
+   it must not be left holding the open state it had as a drawer. The media
+   query is the same one the stylesheet uses, so the two cannot disagree. */
+const wideEnough = window.matchMedia('(min-width: 861px)');
+const dropDrawer = m => { if (m.matches) setNav(false); };
+
+if (wideEnough.addEventListener) wideEnough.addEventListener('change', dropDrawer);
+else if (wideEnough.addListener) wideEnough.addListener(dropDrawer);   // older Safari
 
 function render() {
   // Hold the caret still: a re-render while typing must not lose the field.
@@ -2822,8 +2872,22 @@ function checkEnvironment() {
   if (notes.length) { el.innerHTML = notes.join('<br><br>'); el.hidden = false; }
 }
 
+/* The installed app offers shortcuts straight to a page — long-press the
+   icon on a phone. They arrive as ?page=, and the address is tidied away
+   afterwards so a reload does not keep forcing the same page. */
+function pageFromAddress() {
+  try {
+    const want = new URL(location.href).searchParams.get('page');
+    if (want && pages[want]) {
+      state.page = want;
+      history.replaceState(null, '', location.pathname);
+    }
+  } catch (e) { /* a browser without URL is a browser without shortcuts */ }
+}
+
 function boot() {
   checkEnvironment();
+  pageFromAddress();
   render();
   if (typeof syncOnStart === 'function') syncOnStart();
 }

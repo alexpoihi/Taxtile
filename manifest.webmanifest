@@ -1,0 +1,23 @@
+{
+  "name": "Taxtile — NZ sole-trader tax",
+  "short_name": "Taxtile",
+  "description": "Income, expenses, tax, invoices and budget for a New Zealand sole trader.",
+  "id": "/",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#f4f6f8",
+  "theme_color": "#11313a",
+  "lang": "en-NZ",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Reconcile", "url": "/?page=reconcile" },
+    { "name": "Invoices", "url": "/?page=invoices" },
+    { "name": "Budget", "url": "/?page=budget" }
+  ]
+}

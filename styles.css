@@ -25,7 +25,9 @@ body {
   color: var(--ink);
   font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
   -webkit-font-smoothing: antialiased;
+  -webkit-text-size-adjust: 100%;
 }
+
 
 .notice {
   background: #fff4e0;
@@ -126,6 +128,12 @@ body {
 }
 
 .tools button.ghost { background: none; color: #9fc0c6; }
+
+/* The drawer, and the button that opens it, belong to small screens only.
+   On a desktop the nav is simply the left-hand column it always was. */
+.tools button.menu-btn { display: none; }
+.nav-head, .nav-tools, .nav-tools-gap { display: none; }
+.nav-scrim { display: none; }
 
 /* ---------- layout ---------- */
 
@@ -457,13 +465,159 @@ input[type="checkbox"] { accent-color: var(--accent); width: 15px; height: 15px;
 /* A table wider than its card scrolls inside it rather than being clipped. */
 .table-scroll { overflow-x: auto; }
 
+/* ---------- the phone: one column, and the nav behind a drawer ----------
+ *
+ * Everything the desktop shows is still here. The left-hand nav simply stops
+ * taking up a column it cannot spare and slides in from the left when the
+ * three-line button in the top right is pressed.
+ * ------------------------------------------------------------------ */
+
 @media (max-width: 860px) {
-  .shell { grid-template-columns: 1fr; }
-  .sidebar { position: static; flex-direction: row; flex-wrap: wrap; }
-  .nav-item { width: auto; flex: 1 1 140px; }
-  /* A divider has to take a whole row, or wrapping squeezes it to nothing. */
-  .nav-gap { flex-basis: 100%; margin: 4px 6px; }
-  .topbar { flex-wrap: wrap; height: auto; padding: 10px 14px; gap: 12px; }
+  .shell {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 14px 12px 48px;
+    padding-left: max(12px, env(safe-area-inset-left));
+    padding-right: max(12px, env(safe-area-inset-right));
+  }
+
+  .topbar {
+    gap: 8px;
+    padding: 0 10px;
+    padding-left: max(10px, env(safe-area-inset-left));
+    padding-right: max(10px, env(safe-area-inset-right));
+    height: 54px;
+  }
+
+  /* The mark alone carries the brand; the word costs room the year picker
+     and the three icons need more. */
+  .brand-name { display: none; }
+  .brand-logo { width: 23px; height: 23px; }
+  .brand { gap: 0; }
+
+  .year-picker select { padding: 6px; font-size: 12px; }
+  /* Adding and deleting a year are desk jobs — they stay on the desktop. */
+  #newYear, #deleteYear { display: none; }
+
+  .headline { line-height: 1; }
+  .headline-label { display: none; }
+  .headline-value { font-size: 15px; }
+
+  /* Export and Print move into the drawer, where there is room for them. */
+  .tools button[data-action] { display: none; }
+  .tools button.menu-btn { display: inline-flex; }
+
+  /* ---- the drawer ---- */
+
+  .sidebar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    bottom: 0;
+    z-index: 60;
+    width: min(282px, 84vw);
+    border-radius: 0;
+    border-width: 0 1px 0 0;
+    padding: 10px;
+    padding-top: max(10px, env(safe-area-inset-top));
+    padding-bottom: max(10px, env(safe-area-inset-bottom));
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    box-shadow: 0 0 40px rgba(7, 20, 15, .3);
+    transform: translateX(-101%);
+    transition: transform .22s ease;
+    visibility: hidden;
+  }
+  body.nav-open .sidebar { transform: none; visibility: visible; }
+
+  /* The page behind the drawer must not scroll with it. Scoped to this
+     width so a desktop can never end up holding a lock it cannot see. */
+  body.nav-open { overflow: hidden; }
+
+  .nav-scrim {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 55;
+    background: rgba(7, 20, 15, .45);
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transition: opacity .22s ease, visibility .22s;
+  }
+  body.nav-open .nav-scrim { opacity: 1; visibility: visible; pointer-events: auto; }
+
+  .nav-item { padding: 11px 12px; }
+  .nav-label { font-size: 14.5px; }
+
+  .nav-head {
+    display: block;
+    padding: 6px 12px 12px;
+    margin-bottom: 4px;
+    border-bottom: 1px solid var(--line);
+  }
+  .nav-head-label {
+    display: block;
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: .07em;
+    color: var(--ink-faint);
+  }
+  .nav-head-value {
+    font-size: 21px;
+    font-variant-numeric: tabular-nums;
+    color: var(--accent-ink);
+  }
+
+  .nav-tools-gap { display: block; }
+  .nav-tools { display: flex; gap: 8px; padding: 2px; }
+  .nav-tool {
+    flex: 1;
+    background: none;
+    border: 1px solid var(--line);
+    border-radius: 7px;
+    padding: 9px 10px;
+    font: inherit;
+    font-size: 13.5px;
+    color: var(--ink-soft);
+    cursor: pointer;
+  }
+  .nav-tool:hover { background: var(--line-soft); }
+
+  /* ---- fitting the content ---- */
+
+  .page-head { margin-bottom: 14px; }
+  .page-head h1 { font-size: 19px; }
+  .card { margin-bottom: 14px; }
+  .card-head { padding: 12px 13px; flex-wrap: wrap; gap: 8px; }
+  .card-body { padding: 13px; }
+  .line { padding: 10px 13px; gap: 8px; }
+
+  /* Under 16px iOS zooms the whole page in the moment a field is tapped,
+     and never zooms back out. Nothing else is worth that. */
+  input, select, textarea, .cell { font-size: 16px; }
+  .cell.amount, .cell[type="date"] { font-size: 15px; }
+  thead th { padding: 8px; }
+  td { padding: 4px 6px; }
+
+  /* Rows of buttons that sat on one line now wrap onto their own, rather
+     than squeezing each label into a three-line column. */
+  .b-bar { flex-wrap: wrap; }
+  .b-bar .spacer { display: none; }
+  .b-bar .mini { flex: 1 1 auto; white-space: nowrap; }
+  .b-freq { flex: 1 1 100%; }
+  .b-freq select { flex: 1; }
+  .inv-bar, .b-expenses-head { flex-wrap: wrap; }
+
+  /* Reordering rows is a drag of the mouse, which a touch screen has no way
+     of doing. The column it costs is better spent on the figures, which are
+     what actually get clipped at this width. */
+  .grip-cell { display: none; }
+  .cell.amount { padding-left: 2px; padding-right: 4px; }
+}
+
+/* A phone held in portrait, rather than a narrow window on a desktop. */
+@media (max-width: 380px) {
+  .headline { display: none; }
 }
 
 @media print {

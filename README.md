@@ -28,6 +28,34 @@ If you entered figures that way before switching, use **Export** there and
 **Settings → Backup & Sync → Restore From a Backup** at `localhost:5400` to
 carry them across.
 
+## On a phone
+
+The same app, installed. Open the hosted address on the phone and add it to the
+home screen — **Share → Add to Home Screen** on an iPhone, **Install app** from
+Chrome's menu on Android. It then opens as its own app: no address bar, its own
+icon, its own place in the app switcher.
+
+It is the same code and the same pages, laid out for the width:
+
+- The left-hand nav becomes a drawer. The **three-line button at the top right**
+  slides it in; choosing a page, tapping the dimmed page behind it, or pressing
+  Escape puts it away. Tax to pay sits at its head, and **Export** and **Print**
+  at its foot, since the top bar has no room for them.
+- The top bar keeps the year, the sync cloud, the gear and the menu button.
+- Fields are set at 16px, because anything smaller makes iOS zoom the page in
+  the moment you tap one and never zoom back out.
+- Reordering rows by dragging is a mouse gesture, so those grips are not drawn
+  on a narrow screen; the width goes to the figures instead.
+
+Once it has been opened with a connection it works without one — the service
+worker keeps a copy of the app itself, and your figures were always local. What
+it cannot do offline is reach Drive; it syncs the moment a connection is back.
+
+The worker is deliberately **network-first**: whenever there is a connection it
+takes the real files and only falls back to its copy when the fetch fails. A
+cache-first worker would be a few milliseconds faster and would serve you last
+week's app after every deploy.
+
 ### Where your figures are kept
 
 Not in this folder. This folder holds the app; your figures live in your
@@ -96,6 +124,29 @@ yourself, and the app never sees anything else in there — it asks only for the
 `drive.file` scope, which grants it the files it created and nothing more. That
 is also why the app makes the folder rather than letting you point it at one:
 under that scope a folder you made yourself is invisible to it.
+
+### Staying connected
+
+Connecting is a one-off. From then on the app keeps itself in step without
+being asked:
+
+- on opening, and again whenever you bring it back to the front
+- every five minutes while you are looking at it
+- four seconds after you stop typing, so a sentence is one upload, not thirty
+- the moment a connection comes back after being away
+- immediately when a phone freezes the app, rather than losing what was waiting
+  on that four-second pause
+
+The Google token that authorises all this lasts about an hour, so it is renewed
+quietly a few minutes before it lapses — in a hidden frame, with no window and
+nothing to agree to.
+
+That renewal can still fail: you signed out of Google, or the browser blocks
+the cross-site cookie Google needs to recognise you quietly. **Safari and
+everything on an iPhone do block it**, so expect to re-authorise on the phone
+from time to time. Nothing is lost when that happens — your books are on the
+device either way, the cloud in the top bar turns red, and one tap on it signs
+back in.
 
 Rename the folder, or drag it wherever you keep things — it is followed by id,
 not by name or place. Drag the two files somewhere else instead and the app
@@ -515,3 +566,6 @@ not included, the same as the spreadsheet.
 | `styles.css` | all styling |
 | `app.js` | tax rates, calculations, pages, storage |
 | `sync.js` | the Google Drive backup |
+| `manifest.webmanifest` | what the phone reads when you install it |
+| `sw.js` | the service worker, so the installed app opens offline |
+| `icons/` | the app icon, in the sizes a phone asks for |
