@@ -37,14 +37,14 @@ icon, its own place in the app switcher.
 
 It is the same code and the same pages, laid out for the width:
 
-- The left-hand nav becomes a drawer. The **three-line button beside the mark**,
-  top left, slides it in; choosing a page, tapping the dimmed page behind it, or
-  pressing Escape puts it away.
+- The left-hand nav becomes a drawer. The **three-line button at the far left**,
+  with the mark to its right, slides it in; choosing a page, tapping the dimmed
+  page behind it, or pressing Escape puts it away.
 - **The year picker moves to the head of the drawer**, where it has the width to
   be read and pressed, along with the buttons to start and delete a year. It is
   the same control, moved rather than copied, so there is only ever one of it.
   Tax to pay sits under it, and **Export** and **Print** at the foot.
-- The top bar keeps the mark and the menu button on the left, tax to pay, the
+- The top bar keeps the menu button and the mark on the left, tax to pay, the
   sync cloud and the gear on the right.
 - The bar holds its height clear of the phone's own status bar, so the clock and
   the battery sit on the dark band rather than on top of the controls.

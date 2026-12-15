@@ -49,16 +49,18 @@
 </div>
 
 <header class="topbar">
-  <div class="brand">
-    <img class="brand-logo" src="logo.svg" alt="">
-    <span class="brand-name">taxtile</span>
-  </div>
-
+  <!-- First in the bar, and first to tab to. On a wide screen it is hidden
+       and the mark leads, which is why the order is not forced in CSS. -->
   <button type="button" class="menu-btn" id="menuBtn"
           aria-label="Menu" aria-controls="nav" aria-expanded="false"
           title="Menu"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none"
       stroke="currentColor" stroke-width="2" stroke-linecap="round">
       <path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+
+  <div class="brand">
+    <img class="brand-logo" src="logo.svg" alt="">
+    <span class="brand-name">taxtile</span>
+  </div>
 
   <div class="year-picker">
     <select id="yearSelect" title="Tax year"></select>
