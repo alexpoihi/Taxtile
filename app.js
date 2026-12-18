@@ -426,6 +426,10 @@ function migrate(saved) {
     bills: (Array.isArray(saved.bills) ? saved.bills : [])
       .map(b => (typeof normaliseBill === 'function' ? normaliseBill(b) : b)).filter(Boolean),
     billId: null,
+    /* Receipts photographed before the payment they belong to exists.
+       Not inside a year: a receipt taken on 31 March does not yet know
+       which year its bank line will land in. See receipts.js. */
+    loose: (Array.isArray(saved.loose) ? saved.loose : []).filter(l => l && l.file),
     rules: (Array.isArray(saved.rules) ? saved.rules : []).filter(r => r && String(r.match || '').trim()),
     importProfiles: saved.importProfiles && typeof saved.importProfiles === 'object' ? saved.importProfiles : {}
   };
@@ -1271,13 +1275,17 @@ function expensePage(kind, opts) {
       categoryCell('transactions.' + i + '.category', r.category, CATEGORY_KIND[kind], custom) +
       textCell('transactions.' + i + '.description', r.description, '—') +
       '<td class="act nowrap">' +
-      (typeof receiptClip === 'function' ? receiptClip(r) : '') +
+      (r.source === 'import' ? sendBackBtn(i) : '') +
+      '<button type="button" class="rm pct" data-claim="' + i + '" title="Set how much of this you can claim">%</button>' +
+      /* The clips sit hard against the delete button. The receipt one goes
+         last of the two because it is on every row: a bill arriving beside
+         it then pushes nothing, and the two controls you reach for most
+         stay where your eye left them. */
       (typeof billForTxn === 'function' && billForTxn(r)
         ? '<button type="button" class="rm clip on" data-bill-file="' + billForTxn(r).id +
           '" title="Open the invoice behind this line">' + ICON_CLIP + '</button>'
         : '') +
-      (r.source === 'import' ? sendBackBtn(i) : '') +
-      '<button type="button" class="rm pct" data-claim="' + i + '" title="Set how much of this you can claim">%</button>' +
+      (typeof receiptClip === 'function' ? receiptClip(r) : '') +
       '<button type="button" class="rm" data-remove-txn="' + i + '" title="Delete row">×</button></td>' +
       '</tr>'
     ).join('')
@@ -1458,6 +1466,11 @@ pages.reconcile = function (c) {
     '<p>Bring in your bank statement, say what each line was, and check the totals agree with the bank.</p></div>' +
 
     (importDraft ? importStep2() : importStep1()) +
+
+    /* Above the queue on purpose: a receipt with no line is the same
+       unfinished business, and it is the half you can act on without
+       waiting for the bank. */
+    (typeof looseTray === 'function' ? looseTray() : '') +
 
     '<div class="card"><div class="card-head"><h2>To Reconcile</h2>' +
     '<span class="sub"><strong data-calc="bank.unreconciled">—</strong> waiting</span>' +
@@ -1782,6 +1795,8 @@ function ruleCategorySelect(i, value, kind, custom) {
 /* Every editable field carries one of these. Anything listed here keeps its
    cursor across a redraw — add new field kinds to this list, not to render(). */
 const FOCUS_KEYS = [
+  ['looseDate', 'data-loose-date'],
+  ['looseAmount', 'data-loose-amount'],
   ['ipath', 'data-ipath'],
   ['brule', 'data-brule'],
   ['bsearch', 'data-bsearch'],
@@ -1900,6 +1915,7 @@ function render() {
   renderYears();
   const pill = document.getElementById('syncPill');
   if (pill && typeof paintSyncPill === 'function') paintSyncPill(pill);
+  if (state.page === 'reconcile' && typeof paintLooseThumbs === 'function') paintLooseThumbs();
   refresh();
 
   if (keep) {

@@ -160,6 +160,19 @@ async function driveDownloadBlob(driveId) {
   return res.blob();
 }
 
+/* A receipt photographed before its bank line exists is named for the day
+   it was taken. Once it is hung on a line it can be named properly, so the
+   folder goes on reading as a filing cabinet. */
+async function driveRenameFile(driveId, name) {
+  try {
+    await driveFetch('https://www.googleapis.com/drive/v3/files/' + driveId, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name })
+    });
+  } catch (e) { /* the old name is wrong, not broken */ }
+}
+
 async function driveTrashFile(driveId) {
   try {
     await driveFetch('https://www.googleapis.com/drive/v3/files/' + driveId, {

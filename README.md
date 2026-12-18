@@ -396,6 +396,33 @@ Each arrives in Drive named for the line it belongs to —
 rather than a pile of IMG_4032s. A second shot of the same purchase, the
 long half of a receipt or the EFTPOS slip, is numbered after it.
 
+### Receipts with no line yet
+
+A card payment takes a day or two to clear, so when you photograph a
+receipt at the counter the bank line it belongs to usually does not exist.
+Waiting for it would mean not photographing the receipt, which is the one
+thing that must not happen.
+
+So you can take one on its own — the **camera button in the top bar**, from
+any page — and it is parked in **Receipts Waiting** at the top of
+**Reconcile**. That is where it belongs: the same unfinished business the
+rest of that page deals with, approached from the other end.
+
+Each waiting receipt shows the date the photograph was taken, which is the
+purchase date give or take the walk to the car, and offers the bank lines
+near it. Type the amount and the list narrows to the ones that match to the
+cent. Press one and the receipt hangs on that line — and is renamed in
+Drive to suit, so the folder goes on reading as a filing cabinet. Nothing is
+matched for you: two payments of $54.20 in a month is not rare, and a
+receipt filed silently against the wrong one is worse than one still
+waiting.
+
+If nothing is close, correct the date, or pick any line yourself from
+**Or choose a line**, which holds every expense in the year.
+
+These sit outside the tax years, like bills. A receipt photographed on
+31 March does not yet know which year its payment will land in.
+
 ### A few things worth knowing
 
 - **More than one receipt a line is fine.** The clip shows how many.
