@@ -178,6 +178,64 @@ It never merges the two silently. The cloud button in the top bar shows where
 things stand — green tick synced, red cloud not — and hovering it says in words.
 Press it to sync immediately.
 
+### Sharing a budget
+
+Two people, one budget. **Only the budget** — the tax books are a return with
+one name on it and are never shared.
+
+One of you owns the file; the other joins it:
+
+1. The owner syncs once, so `taxtile-budget.json` exists in their Drive. The
+   **Share a Budget** card on the Backup & Sync tab links straight to it.
+2. The owner opens it in Drive and shares it with the other person **as an
+   editor**.
+3. The other person opens the same card, presses **Open a shared budget…**,
+   and picks the file. Their own budget is replaced by it, once, after a
+   confirmation that says so.
+
+From then on both devices write to that one file and the ordinary sync applies.
+**Use my own again** puts it back: the figures stay on the device, a budget of
+your own goes back into your Drive, and their file is left alone.
+
+#### Why a picker, and not just a link
+
+The `drive.file` scope grants this app the files it created itself and nothing
+else — which is what keeps the rest of your Drive invisible to it. The price is
+that a file shared *with* you is invisible too, however plainly it sits in
+"Shared with me". Sharing the folder from Drive and expecting the app to notice
+does not work and never will.
+
+Google's picker is the sanctioned way across: a file you choose in it is handed
+to the app by you, explicitly, and becomes one of the files it may touch. The
+scope does not widen. It gains that one file.
+
+#### Setting the picker up
+
+It needs an API key of its own, on top of the OAuth client id. In the
+[Google Cloud console](https://console.cloud.google.com/), on the same project:
+
+1. **APIs & Services → Library** → enable **Google Picker API**.
+2. **APIs & Services → Credentials → Create credentials → API key**.
+3. Restrict it: *Application restrictions* → **Websites**, with your site's
+   address; *API restrictions* → **Google Picker API** only.
+4. Put it in `DRIVE_API_KEY` at the top of `sync.js`.
+
+It is not a secret — it ships in `sync.js` where anyone can read it. The
+referrer restriction in step 3 is what protects it, so do not skip it.
+
+Until that key is set the button is still there, and says plainly that it is
+not set up yet rather than failing when pressed.
+
+#### What it does not do
+
+Changes are reconciled **a whole file at a time**, not row by row. If you have
+both changed the budget since it last agreed, it asks which copy to keep and
+the other is lost — not just the clashing row. In practice that means telling
+each other before a big edit, and it is worth a sync before you start.
+
+Merging per row is possible — every row already carries an id — but it is a
+larger job, and this is not it.
+
 ### What this adds
 
 The app loads one script from Google, `accounts.google.com/gsi/client`, which is

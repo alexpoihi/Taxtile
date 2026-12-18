@@ -17,9 +17,24 @@ const DRIVE_CLIENT_ID = '329836942548-po41845mrecubmbi7a3e5d2p4lgs554l.apps.goog
 const DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.file';
 const SYNC_KEY = 'nz-tax-app/sync';
 const GIS_SRC = 'https://accounts.google.com/gsi/client';
+const PICKER_SRC = 'https://apis.google.com/js/api.js';
 const DRIVE_FOLDER = 'Taxtile';   // both files live in here, in My Drive
 
-/* What we keep in Drive, and how it maps onto the app's own state. */
+/* Google's file picker needs an API key of its own, on top of the client id
+   above. Without one, sharing a budget is offered but cannot open — the app
+   says so rather than failing at the moment of pressing it.
+
+   Make it in the Google Cloud console, under APIs & Services → Credentials →
+   Create credentials → API key, with the Picker API enabled and the key
+   restricted to this site. It is not a secret: it is visible in this file,
+   and the referrer restriction is what protects it. */
+const DRIVE_API_KEY = 'AIzaSyDhezd2-pKv1_2j0wRD4DsdEnwJ0jclRy8';
+
+/* What we keep in Drive, and how it maps onto the app's own state.
+
+   `shareable` marks a file that may point at somebody else's copy instead of
+   your own. The budget is the one that makes sense to run jointly; the tax
+   books are a return with one name on it and stay yours alone. */
 const SYNC_FILES = [
   {
     key: 'books',
@@ -35,6 +50,7 @@ const SYNC_FILES = [
     key: 'budget',
     name: 'taxtile-budget.json',
     label: 'Budget',
+    shareable: true,
     read: () => budgetState,
     apply: data => {
       localStorage.setItem(BUDGET_KEY, JSON.stringify(data));
@@ -42,6 +58,8 @@ const SYNC_FILES = [
     }
   }
 ];
+
+const specFor = key => SYNC_FILES.find(f => f.key === key);
 
 /* ------------------------------------------------------------------ *
  * What we remember between visits
@@ -58,11 +76,13 @@ function loadSyncMeta() {
       const m = JSON.parse(raw);
       return {
         connected: !!m.connected, email: m.email || '',
-        folderId: m.folderId || '', files: m.files || {}
+        folderId: m.folderId || '', filesFolderId: m.filesFolderId || '',
+        files: m.files || {},
+        shared: m.shared || {}
       };
     }
   } catch (e) { /* start fresh */ }
-  return { connected: false, email: '', folderId: '', files: {} };
+  return { connected: false, email: '', folderId: '', filesFolderId: '', files: {}, shared: {} };
 }
 
 let syncMeta = loadSyncMeta();
@@ -168,6 +188,145 @@ function forgetToken() {
   tokenExpiresAt = 0;
   clearTimeout(renewTimer);
 }
+
+/* ------------------------------------------------------------------ *
+ * Sharing a budget
+ *
+ * The `drive.file` scope grants this app the files it made itself, and
+ * nothing else in your Drive. That is the point of it — but it also means
+ * a file somebody shares with you is invisible, however plainly it is
+ * sitting there in "Shared with me".
+ *
+ * Google's picker is the way across. A file you choose in it is handed to
+ * the app explicitly, by you, and becomes one it may read and write. The
+ * scope does not widen: it gains that one file and still cannot see the
+ * rest of your Drive.
+ *
+ * So two people share a budget like this. One of them shares the file from
+ * Drive as an editor; the other picks it here. From then on both are
+ * writing to the same file and the ordinary sync applies, including the
+ * question it asks when you have both changed it since it last agreed.
+ * ------------------------------------------------------------------ */
+
+let pickerReady = null;
+
+function loadPicker() {
+  if (pickerReady) return pickerReady;
+  pickerReady = new Promise((resolve, reject) => {
+    if (window.google && google.picker) return resolve();
+
+    const fail = () => reject(new Error("Google's file picker could not be loaded. Check your connection."));
+    const s = document.createElement('script');
+    s.src = PICKER_SRC;
+    s.async = true;
+    s.onload = () => gapi.load('picker', { callback: resolve, onerror: fail });
+    s.onerror = fail;
+    document.head.appendChild(s);
+  });
+  return pickerReady;
+}
+
+/* Resolves to the chosen file, or null if the picker was closed. */
+async function pickDriveFile(title) {
+  const token = await getToken(true);
+  await loadPicker();
+
+  return new Promise(resolve => {
+    const jsonFiles = () => new google.picker.DocsView(google.picker.ViewId.DOCS)
+      .setMimeTypes('application/json')
+      .setIncludeFolders(false);
+
+    const picker = new google.picker.PickerBuilder()
+      .setOAuthToken(token)
+      .setDeveloperKey(DRIVE_API_KEY)
+      .setTitle(title)
+      /* Shared with me first: it is what you are almost certainly here for. */
+      .addView(jsonFiles().setOwnedByMe(false).setLabel('Shared with me'))
+      .addView(jsonFiles().setOwnedByMe(true).setLabel('My Drive'))
+      .setCallback(data => {
+        if (data.action === google.picker.Action.PICKED) {
+          const doc = data.docs && data.docs[0];
+          resolve(doc ? { id: doc.id, name: doc.name } : null);
+        } else if (data.action === google.picker.Action.CANCEL) {
+          resolve(null);
+        }
+      })
+      .build();
+
+    picker.setVisible(true);
+  });
+}
+
+async function useSharedBudget() {
+  if (!DRIVE_API_KEY) {
+    await notify('The picker is not set up yet',
+      'Choosing a shared file needs a Google API key, which this copy of the app ' +
+      'does not have yet.\n\nSee “Sharing a budget” in the README for the two ' +
+      'minutes it takes in the Google Cloud console.');
+    return;
+  }
+
+  try {
+    setStatus('working', 'Waiting for Google…');
+    const picked = await pickDriveFile('Choose the budget you have been given');
+    if (!picked) { setStatus(syncMeta.connected ? 'ok' : 'idle', ''); render(); return; }
+
+    /* Picking a shared budget is joining theirs, not publishing yours — so
+       it is their copy that wins, once, here. Saying so plainly beats the
+       conflict question, whose obvious answer would be the wrong one. */
+    if (!await confirmBox('Use this shared budget',
+      'The budget on this device will be replaced by “' + picked.name + '”.\n\n' +
+      'After that, what you change and what they change both go to that one ' +
+      'file. Your tax books are not affected and stay yours alone.',
+      'Use their budget')) {
+      setStatus(syncMeta.connected ? 'ok' : 'idle', '');
+      render();
+      return;
+    }
+
+    setStatus('working', 'Fetching the shared budget…');
+    const data = await readFile(picked.id);
+    const meta = await fileMeta(picked.id);
+    const spec = specFor('budget');
+    spec.apply(data);
+
+    syncMeta.shared.budget = { id: picked.id, name: picked.name };
+    syncMeta.files.budget = {
+      id: picked.id,
+      modifiedTime: meta && meta.modifiedTime,
+      print: syncPrint(spec.read())
+    };
+    syncMeta.connected = true;
+    saveSyncMeta();
+    startPolling();
+
+    setStatus('ok', 'Budget shared — ' + picked.name);
+    render();
+  } catch (err) {
+    setStatus('error', err.message || 'That file could not be opened.');
+    render();
+  }
+}
+
+async function unshareBudget() {
+  const shared = syncMeta.shared.budget;
+  if (!shared) return;
+
+  if (!await confirmBox('Go back to your own budget',
+    'The figures stay on this device exactly as they are, and a budget of your ' +
+    'own goes back into your Drive.\n\n“' + shared.name + '” is left alone — you ' +
+    'simply stop writing to it, and stop seeing their changes.',
+    'Stop sharing')) return;
+
+  delete syncMeta.shared.budget;
+  delete syncMeta.files.budget;          // nothing agreed about your own copy yet
+  saveSyncMeta();
+  await runSync(true);
+  render();
+}
+
+/* Your own budget file, so you can open it in Drive and press Share. */
+const driveLink = id => 'https://drive.google.com/file/d/' + id + '/view';
 
 /* ------------------------------------------------------------------ *
  * Staying connected
@@ -370,23 +529,38 @@ async function syncOne(spec, interactive, resolution) {
   const localPrint = syncPrint(local);
   const localMoved = mem.print !== localPrint;
 
-  let file = mem.id ? await fileMeta(mem.id) : null;
-  if (file && file.trashed) file = null;              // you put it in the bin
-  if (!file) file = await findFile(spec.name, interactive);
+  const shared = syncMeta.shared[spec.key];
+  let file;
 
-  /* Nothing in Drive yet — this device starts it off. */
-  if (!file) {
-    const made = await createFile(spec.name, local, await ensureFolder());
-    syncMeta.files[spec.key] = { id: made.id, modifiedTime: made.modifiedTime, print: localPrint };
-    return { action: 'created', label: spec.label };
+  if (shared) {
+    /* Somebody else's file. It is found by id and nothing else: it has no
+       business being searched for by name, filed into your folder, or
+       created if it is missing — none of those are yours to do. */
+    file = await fileMeta(shared.id);
+    if (!file || file.trashed) {
+      throw new Error('The shared ' + spec.label.toLowerCase() + ' is no longer reachable. ' +
+        'It may have been deleted, or stopped being shared with you. ' +
+        'Open Settings to choose it again or go back to your own.');
+    }
+  } else {
+    file = mem.id ? await fileMeta(mem.id) : null;
+    if (file && file.trashed) file = null;            // you put it in the bin
+    if (!file) file = await findFile(spec.name, interactive);
+
+    /* Nothing in Drive yet — this device starts it off. */
+    if (!file) {
+      const made = await createFile(spec.name, local, await ensureFolder());
+      syncMeta.files[spec.key] = { id: made.id, modifiedTime: made.modifiedTime, print: localPrint };
+      return { action: 'created', label: spec.label };
+    }
+
+    const filed = await fileIntoFolder(file);
+    file = filed.file;
+    /* Tidying it into the folder is our doing, not an edit from elsewhere.
+       Drive can touch modifiedTime when the parent changes, and that must
+       not read as "Drive moved on" and raise a conflict. */
+    if (filed.moved && mem.id) mem.modifiedTime = file.modifiedTime;
   }
-
-  const filed = await fileIntoFolder(file);
-  file = filed.file;
-  /* Tidying it into the folder is our doing, not an edit from elsewhere.
-     Drive can touch modifiedTime when the parent changes, and that must
-     not read as "Drive moved on" and raise a conflict. */
-  if (filed.moved && mem.id) mem.modifiedTime = file.modifiedTime;
 
   const remoteMoved = mem.modifiedTime !== file.modifiedTime;
 
@@ -469,10 +643,14 @@ async function runSync(interactive, resolution) {
     syncMeta.lastSync = Date.now();
     saveSyncMeta();
 
-    const changed = results.filter(r => r.action !== 'none');
-    setStatus('ok', changed.length
-      ? changed.map(r => r.label + ' ' + r.action).join(', ')
-      : 'Everything up to date');
+    let sentFiles = 0;
+    if (typeof pushPendingFiles === 'function') {
+      try { sentFiles = await pushPendingFiles(); } catch (e) { /* retried next sync */ }
+    }
+
+    const words = results.filter(r => r.action !== 'none').map(r => r.label + ' ' + r.action);
+    if (sentFiles) words.push(sentFiles + ' invoice' + (sentFiles === 1 ? '' : 's') + ' uploaded');
+    setStatus('ok', words.length ? words.join(', ') : 'Everything up to date');
     render();
   } catch (err) {
     setStatus('error', err.message || 'Sync failed.');
@@ -599,7 +777,7 @@ async function disconnectDrive() {
   clearInterval(pollTimer);
   clearTimeout(pushTimer);
   pushTimer = null;
-  syncMeta = { connected: false, email: '', folderId: '', files: {} };
+  syncMeta = { connected: false, email: '', folderId: '', filesFolderId: '', files: {}, shared: {} };
   saveSyncMeta();
   setStatus('idle', '');
   render();
@@ -657,11 +835,17 @@ function syncPanel() {
   const connected = syncMeta.connected;
   const files = SYNC_FILES.map(spec => {
     const mem = syncMeta.files[spec.key] || {};
+    const shared = syncMeta.shared[spec.key];
     return '<div class="line sub"><span class="lbl">' + esc(spec.label) + '</span>' +
-      '<span class="meta">' + esc(spec.name) + '</span><span class="fill"></span>' +
-      '<span class="val">' + (mem.id ? 'in Drive' : 'not yet') + '</span></div>';
+      '<span class="meta">' + esc(shared ? shared.name : spec.name) + '</span>' +
+      '<span class="fill"></span><span class="val">' +
+      (shared ? 'shared' : mem.id ? 'in Drive' : 'not yet') + '</span></div>';
   }).join('');
 
+  return syncCard(connected, files) + sharingCard(connected) + restoreCard();
+}
+
+function syncCard(connected, files) {
   return '<div class="card"><div class="card-head"><h2>Backup &amp; Sync</h2>' +
     '<span class="sub">Keeps your books in your own Google Drive</span>' +
     '<div class="spacer"></div>' +
@@ -689,11 +873,49 @@ function syncPanel() {
     '</div>' +
 
     (connected ? '<div class="lines">' + files + '</div>' : '') +
-    '</div>' +
+    '</div>';
+}
 
-    /* The one way back in from an exported JSON backup, now that the top bar
-       no longer carries an Import button. */
-    '<div class="card"><div class="card-head"><h2>Restore From a Backup</h2>' +
+/* ---- sharing the budget with somebody ---- */
+
+function sharingCard(connected) {
+  if (!connected) return '';
+
+  const shared = syncMeta.shared.budget;
+  const mine = syncMeta.files.budget;
+
+  const body = shared
+    ? '<p class="note" style="margin:0">This device is writing to <strong>' +
+      esc(shared.name) + '</strong>, shared with you in Drive. What you change and ' +
+      'what they change both go to that one file.</p>' +
+      '<p class="note" style="margin:8px 0 0">If you have both changed it since it ' +
+      'last agreed, you will be asked which to keep — so it is worth telling each ' +
+      'other before a big edit. Your tax books are not shared and never have been.</p>'
+
+    : '<p class="prose" style="margin:0">Two people can keep one budget. ' +
+      'Share your budget file from Drive as an <strong>editor</strong>, and they ' +
+      'choose it here — from then on you are both writing to the same file.</p>' +
+      (mine && mine.id
+        ? '<p class="note" style="margin:8px 0 0">Yours is ' +
+          '<a class="linkish" href="' + driveLink(mine.id) + '" target="_blank" rel="noopener">' +
+          'taxtile-budget.json</a> — open it and press Share.</p>'
+        : '<p class="note" style="margin:8px 0 0">Sync once and your budget file will ' +
+          'appear in Drive, ready to share.</p>') +
+      '<p class="note" style="margin:8px 0 0">Only the budget. The tax books are a ' +
+      'return with one name on it and stay yours alone.</p>';
+
+  return '<div class="card"><div class="card-head"><h2>Share a Budget</h2>' +
+    '<span class="sub">One budget, two people</span><div class="spacer"></div>' +
+    (shared
+      ? '<button type="button" class="mini ghost-danger" data-budget-unshare>Use my own again</button>'
+      : '<button type="button" class="mini" data-budget-share>Open a shared budget…</button>') +
+    '</div><div class="card-body">' + body + '</div></div>';
+}
+
+/* The one way back in from an exported JSON backup, now that the top bar
+   no longer carries an Import button. */
+function restoreCard() {
+  return '<div class="card"><div class="card-head"><h2>Restore From a Backup</h2>' +
     '<span class="sub">Reads a JSON file made by Export</span><div class="spacer"></div>' +
     '<button type="button" class="mini" data-action="import">Choose a file…</button></div>' +
     '<div class="card-body"><p class="note" style="margin:0">This replaces every tax year, ' +
@@ -707,6 +929,8 @@ document.addEventListener('click', async e => {
   if (btn.dataset.syncOn != null || btn.id === 'syncPill' && !syncMeta.connected) {
     await connectDrive(); return;
   }
+  if (btn.dataset.budgetShare != null) { await useSharedBudget(); return; }
+  if (btn.dataset.budgetUnshare != null) { await unshareBudget(); return; }
   if (btn.dataset.syncNow != null) { await runSync(true); render(); return; }
   if (btn.dataset.syncOff != null) { await disconnectDrive(); return; }
   if (btn.id === 'syncPill') { await runSync(true); render(); return; }

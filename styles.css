@@ -420,7 +420,12 @@ input[type="checkbox"] { accent-color: var(--accent); width: 15px; height: 15px;
   background: #fff;
 }
 .field .box:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-wash); }
-.field .box .pre, .field .box .post { color: var(--ink-faint); font-size: 12.5px; }
+.field .box .pre, .field .box .post {
+  color: var(--ink-faint);
+  font-size: 12.5px;
+  flex: none;            /* the input takes the slack, not the unit */
+  white-space: nowrap;   /* "per m²" is one thing, never two lines */
+}
 .field .box input { border: 0; outline: none; padding: 8px 0; font: inherit; width: 100%; background: none; color: var(--ink); font-variant-numeric: tabular-nums; }
 .field .note { font-size: 11.5px; color: var(--ink-faint); }
 .field .note b { color: var(--ink-soft); font-variant-numeric: tabular-nums; }
@@ -843,6 +848,20 @@ tbody tr.off .from-bank { opacity: .5; }
 }
 
 
+/* ---------- adding an expense ---------- */
+
+/* The list runs long, so Vehicle and General put their add button under the
+   heading rather than behind a scroll to the bottom. Only the order changes —
+   the markup keeps the table first, which is what print and reading want.
+   align-self keeps the button its own width: a column flex item would
+   otherwise stretch the full width of the card. */
+.card.add-top { display: flex; flex-direction: column; }
+.card.add-top > .card-head { order: 0; }
+.card.add-top > .add { order: 1; align-self: flex-start; }
+.card.add-top > .card-body { order: 2; min-width: 0; }
+.card.add-top > .waiting-note { order: 3; padding: 10px 16px 14px; }
+
+
 /* ---------- claimable share: silent unless you use it ---------- */
 
 .amount-cell { display: flex; align-items: center; gap: 5px; justify-content: flex-end; }
@@ -1105,7 +1124,7 @@ tr[data-drag-row].drop-below td { box-shadow: inset 0 -2px 0 var(--accent); }
    the full width beneath them, and the loan table sits below that. */
 .b-columns {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.5fr);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.65fr);
   gap: 16px;
   margin-bottom: 16px;        /* same breathing room as between the columns */
   align-items: start;
@@ -1216,13 +1235,13 @@ tr[data-drag-row].drop-below td { box-shadow: inset 0 -2px 0 var(--accent); }
 /* The table meets the card's edge, so the cells carry the whole gutter —
    without this the headings and the figures sit on the border. */
 .b-savings th, .b-savings td { padding-left: 12px; padding-right: 12px; }
-.b-savings th.num, .b-savings td.num { padding-left: 20px; white-space: nowrap; }
-.b-savings th:first-child, .b-savings td:first-child { padding-left: 16px; }
+.b-savings th.num, .b-savings td.num { padding-left: 9px; white-space: nowrap; }
+.b-savings th:first-child, .b-savings td:first-child { padding-left: 12px; }
 .b-savings th:last-child, .b-savings td:last-child { padding-right: 16px; }
 
 .b-sv-name { min-width: 170px; }
 .b-sv-net td { background: #fafcfd; font-weight: 650; border-bottom: 1px solid var(--line); }
-.b-sv-controls { display: flex; align-items: center; gap: 4px; padding: 0 0 6px; }
+.b-sv-controls { display: flex; align-items: center; gap: 3px; padding: 0 0 6px; }
 .b-sv-controls .b-money { flex: 1; }
 .b-sv-freq { width: auto; font-size: 12px; }
 .b-sv-badge {
@@ -1411,6 +1430,71 @@ tr[data-drag-row].drop-below td { box-shadow: inset 0 -2px 0 var(--accent); }
 .inv-sent { background: #fff4e0; color: var(--warn); }
 .inv-paid { background: #e8f5ee; color: var(--good); }
 .inv-overdue { color: var(--bad); font-weight: 650; }
+
+/* ---------- bills: the invoices that come in ---------- */
+
+.bill-awaiting { background: #fff4e0; color: var(--warn); }
+.bill-paid { background: #e8f5ee; color: var(--good); }
+.bill-overdue { background: #fdecea; color: var(--bad); }
+.inv-stat strong.badish { color: var(--bad); }
+
+.inv-list .memo { font-size: 11.5px; color: var(--ink-faint); margin-top: 1px; }
+
+/* The paperclip is quiet until there is something behind it. */
+.icon-btn.clip svg, .rm.clip svg { width: 16px; height: 16px; display: block; }
+.rm.clip { padding: 4px 5px; opacity: 0; transition: opacity .12s; }
+tr:hover .rm.clip, .rm.clip:focus-visible { opacity: 1; }
+.rm.clip.on { opacity: .62; color: var(--accent); }
+tr:hover .rm.clip.on { opacity: 1; }
+.rm.clip:hover { background: var(--accent-wash); color: var(--accent); }
+
+.bill-drop {
+  margin: 0 16px 16px;
+  border: 1px dashed var(--line);
+  border-radius: 8px;
+  padding: 14px;
+  text-align: center;
+  color: var(--ink-faint);
+  font-size: 12.5px;
+}
+body.bill-dragging .bill-drop { border-color: var(--accent); background: var(--accent-wash); color: var(--accent-ink); }
+
+.bill-file-note {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 14px 0 0;
+  font-size: 12.5px;
+  color: var(--ink-soft);
+}
+.bill-file-note svg { width: 15px; height: 15px; flex: none; color: var(--ink-faint); }
+
+/* The offer sits above the line it is about, tinted so the two read as one. */
+tbody tr.bill-hint td {
+  background: var(--accent-wash);
+  border-bottom: 0;
+  padding: 9px 14px 7px !important;
+}
+.bill-hint-in { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.bill-hint-lead {
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: .06em;
+  font-weight: 700;
+  color: var(--accent);
+}
+.bill-hint-what { font-size: 12.5px; color: var(--accent-ink); font-weight: 600; }
+.bill-hint-clip svg { width: 14px; height: 14px; display: block; color: var(--accent); }
+
+.field .box select.bare {
+  border: 0;
+  outline: none;
+  background: none;
+  font: inherit;
+  color: var(--ink);
+  padding: 8px 0;
+  width: 100%;
+}
 
 .b-open { font-weight: 650; font-size: 13px; }
 

@@ -418,6 +418,11 @@ function migrate(saved) {
     }, saved.entity),
     invoices: Array.isArray(saved.invoices) ? saved.invoices : [],
     invoiceId: null,
+    /* Bills span tax years the way invoices do — the year a bill lands in
+       is decided by the payment, not by the bill. */
+    bills: (Array.isArray(saved.bills) ? saved.bills : [])
+      .map(b => (typeof normaliseBill === 'function' ? normaliseBill(b) : b)).filter(Boolean),
+    billId: null,
     rules: (Array.isArray(saved.rules) ? saved.rules : []).filter(r => r && String(r.match || '').trim()),
     importProfiles: saved.importProfiles && typeof saved.importProfiles === 'object' ? saved.importProfiles : {}
   };
@@ -1263,6 +1268,10 @@ function expensePage(kind, opts) {
       categoryCell('transactions.' + i + '.category', r.category, CATEGORY_KIND[kind], custom) +
       textCell('transactions.' + i + '.description', r.description, '—') +
       '<td class="act nowrap">' +
+      (typeof billForTxn === 'function' && billForTxn(r)
+        ? '<button type="button" class="rm clip on" data-bill-file="' + billForTxn(r).id +
+          '" title="Open the invoice behind this line">' + ICON_CLIP + '</button>'
+        : '') +
       (r.source === 'import' ? sendBackBtn(i) : '') +
       '<button type="button" class="rm pct" data-claim="' + i + '" title="Set how much of this you can claim">%</button>' +
       '<button type="button" class="rm" data-remove-txn="' + i + '" title="Delete row">×</button></td>' +
@@ -1273,7 +1282,7 @@ function expensePage(kind, opts) {
   return '' +
     '<p class="tab-blurb">' + opts.blurb + '</p>' +
 
-    '<div class="card"><div class="card-head"><h2>' + opts.tableTitle + '</h2><div class="spacer"></div>' +
+    '<div class="card add-top"><div class="card-head"><h2>' + opts.tableTitle + '</h2><div class="spacer"></div>' +
     '<span class="sub">Total <strong data-calc="' + opts.totalCalc + '">—</strong></span></div>' +
     '<div class="card-body tight"><div class="table-scroll"><table>' +
     '<thead><tr><th class="mid" title="Include in total">✓</th><th style="width:140px">Date</th><th>Supplier</th>' +
@@ -1386,6 +1395,22 @@ function kindSelect(path, value) {
     '</select>';
 }
 
+function billHint(r, i) {
+  if (typeof bestBillFor !== 'function') return '';
+  const m = bestBillFor(r);
+  if (!m || dismissedMatches.has(r.id)) return '';
+  const b = m.bill;
+  return '<tr class="bill-hint"><td colspan="6"><div class="bill-hint-in">' +
+    '<span class="bill-hint-lead">Looks like a bill you already have</span>' +
+    '<span class="bill-hint-what">' + esc(b.supplier || '(no supplier)') + ' · ' + fmt(amt(b.amount)) +
+    (b.due ? ' · due ' + niceDate(b.due) : '') + '</span>' +
+    (b.file ? '<span class="bill-hint-clip" title="' + esc(b.file.name) + '">' + ICON_CLIP + '</span>' : '') +
+    '<span class="spacer"></span>' +
+    '<button type="button" class="mini primary" data-bill-link="' + b.id + '|' + i + '">Link &amp; accept</button>' +
+    '<button type="button" class="mini" data-bill-dismiss="' + esc(r.id) + '">Not this one</button>' +
+    '</div></td></tr>';
+}
+
 pages.reconcile = function (c) {
   const s = yr();
   const pending = txns().map((r, i) => ({ r, i })).filter(e => !e.r.reconciled)
@@ -1395,7 +1420,7 @@ pages.reconcile = function (c) {
   const queueRows = shown.map(({ r, i }) => {
     const custom = CATEGORY_KIND[r.kind]
       ? customCategories(entriesOf(r.kind).map(e => e.r), CATEGORY_KIND[r.kind]) : [];
-    return '<tr>' +
+    return billHint(r, i) + '<tr>' +
       '<td class="muted nowrap mid">' + niceDate(r.date) + '</td>' +
       '<td><div class="payee">' + esc(r.payee || '—') + '</div>' +
       (r.description ? '<div class="memo">' + esc(r.description) + '</div>' : '') + '</td>' +
@@ -1956,6 +1981,11 @@ function refresh() {
         : (invoices().length ? 'All paid' : 'None yet');
     })(),
     'nav.reconcile': c.unreconciled ? c.unreconciled + ' waiting' : 'All done',
+    'nav.bills': (() => {
+      if (typeof bills !== 'function') return '—';
+      const open = bills().filter(billIsOpen);
+      return open.length ? fmt0(billsOutstanding()) + ' to pay' : (bills().length ? 'All paid' : 'None yet');
+    })(),
     'nav.budget': typeof budgetFigures === 'function'
       ? (() => { const b = budgetFigures(); return fmt0(b.net) + ' per ' + perLabel(budgetState.entryFreq); })()
       : 'Personal'
@@ -2553,6 +2583,8 @@ const draggingImage = e => {
    dragged image has anywhere to land. */
 const onLogoTab = () => state.page === 'rules' && settingsTab() === 'details';
 const logoDrop = e => draggingImage(e) && onLogoTab();
+/* On Bills, a dropped PDF or photo is an invoice rather than a statement. */
+const onBillsPage = () => state.page === 'bills';
 
 const showDrop = (on, asLogo) => {
   dropOverlay.classList.toggle('on', on);
@@ -2560,8 +2592,11 @@ const showDrop = (on, asLogo) => {
   if (on) {
     const strong = dropOverlay.querySelector('strong');
     const span = dropOverlay.querySelector('span');
-    if (strong) strong.textContent = asLogo ? 'Drop your logo' : 'Drop your bank CSV';
-    if (span) span.textContent = asLogo ? 'It becomes the logo on your invoices' : 'It will open in the importer';
+    const asBill = !asLogo && onBillsPage();
+    if (strong) strong.textContent = asLogo ? 'Drop your logo'
+      : asBill ? 'Drop the invoice' : 'Drop your bank CSV';
+    if (span) span.textContent = asLogo ? 'It becomes the logo on your invoices'
+      : asBill ? 'PDF or photo — it becomes a bill' : 'It will open in the importer';
   }
 };
 
@@ -2593,12 +2628,29 @@ window.addEventListener('drop', e => {
   const files = e.dataTransfer.files;
   if (!files || !files.length) return;
 
+  /* On the Bills page, anything that looks like paperwork is an invoice.
+     One drop can carry a whole folder of them, so they all go in. */
+  if (onBillsPage() && typeof billFromFile === 'function') {
+    const taken = [...files].filter(f => /^(application\/pdf|image\/)/.test(f.type));
+    if (taken.length) {
+      (async () => { for (const f of taken) await billFromFile(f); })();
+      return;
+    }
+  }
+
   /* An image goes to the logo when you are on Settings; anywhere else it is
      not something this app has a use for, so say so rather than ignore it. */
   if (/^image\//.test(files[0].type)) {
     if (onLogoTab()) readLogoFile(files[0]);
     else notify('Nothing to do with an image here',
       'To set your logo, open Settings with the gear icon, go to Your Details, and drop it there.');
+    return;
+  }
+
+  /* A PDF is never a bank statement. */
+  if (files[0].type === 'application/pdf') {
+    notify('That looks like an invoice',
+      'Open Bills from the menu and drop it there, and it becomes a bill you can reconcile a payment against.');
     return;
   }
   if (files.length > 1) {
