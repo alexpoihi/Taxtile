@@ -13,7 +13,7 @@
 
 'use strict';
 
-const CACHE = 'taxtile-shell-v3';
+const CACHE = 'taxtile-shell-v4';
 
 /* The files the app cannot open without. */
 const SHELL = [
@@ -26,6 +26,7 @@ const SHELL = [
   'sync.js',
   'files.js',
   'bills.js',
+  'receipts.js',
   'logo.svg',
   'favicon.svg',
   'manifest.webmanifest',

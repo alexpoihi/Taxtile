@@ -95,6 +95,10 @@
       </svg></button>
     <input type="file" id="importFile" accept=".json,application/json" hidden>
     <input type="file" id="billFile" accept="application/pdf,image/*" hidden>
+    <!-- Two inputs, because one cannot be both: `capture` opens the camera
+         straight away but takes the photo library and Files away with it. -->
+    <input type="file" id="receiptCamera" accept="image/*" capture="environment" hidden>
+    <input type="file" id="receiptFile" accept="application/pdf,image/*" multiple hidden>
   </div>
 
 </header>
@@ -161,12 +165,16 @@
   <main class="content" id="page"></main>
 </div>
 
+<!-- The receipts sheet draws itself in here when a paperclip is pressed. -->
+<div class="rcpt-sheet" id="rcptSheet"></div>
+
 <script src="app.js"></script>
 <script src="invoices.js"></script>
 <script src="budget.js"></script>
 <script src="sync.js"></script>
 <script src="files.js"></script>
 <script src="bills.js"></script>
+<script src="receipts.js"></script>
 <script>boot()</script>
 
 <script>

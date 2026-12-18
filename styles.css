@@ -1600,3 +1600,154 @@ tbody tr.bill-hint td {
 .note.sync-bad { color: var(--bad); }
 
 @media print { .sync-cloud { display: none !important; } }
+
+/* ------------------------------------------------------------------ *
+ * Receipts
+ * ------------------------------------------------------------------ */
+
+/* The bill clip fades in on hover. The receipt clip must not: a phone is
+   where receipts are photographed, and a phone has no hover to fade in on. */
+.rm.clip.rcpt { position: relative; opacity: .45; }
+tr:hover .rm.clip.rcpt, .rm.clip.rcpt:focus-visible { opacity: 1; }
+.rm.clip.rcpt.on { opacity: .8; color: var(--accent); }
+tr:hover .rm.clip.rcpt.on { opacity: 1; }
+
+@media (hover: none) {
+  .rm.clip, .rm.clip.rcpt { opacity: .6; }
+  .rm.clip.on, .rm.clip.rcpt.on { opacity: 1; }
+}
+
+.clip-n {
+  position: absolute;
+  top: -1px;
+  right: -1px;
+  min-width: 13px;
+  height: 13px;
+  padding: 0 2px;
+  border-radius: 7px;
+  background: var(--accent);
+  color: #fff;
+  font-size: 9px;
+  line-height: 13px;
+  font-weight: 700;
+  text-align: center;
+}
+
+/* ---- the sheet ---- */
+
+.rcpt-sheet { display: none; }
+.rcpt-sheet.on { display: block; position: fixed; inset: 0; z-index: 78; }
+
+.rcpt-scrim { position: absolute; inset: 0; background: rgba(17, 49, 58, .5); }
+
+.rcpt-panel {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  display: flex;
+  flex-direction: column;
+  width: min(560px, calc(100vw - 32px));
+  max-height: min(82vh, 700px);
+  background: var(--panel);
+  border-radius: 14px;
+  box-shadow: 0 10px 40px rgba(16, 32, 40, .3);
+  overflow: hidden;
+}
+.rcpt-panel.busy { opacity: .6; pointer-events: none; }
+
+.rcpt-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 16px 16px 12px 20px;
+  border-bottom: 1px solid var(--line);
+}
+.rcpt-head h2 { margin: 0; font-size: 15px; letter-spacing: -.1px; }
+.rcpt-head .sub { display: block; margin-top: 2px; font-size: 12px; color: var(--ink-faint); }
+.rcpt-close { font-size: 20px; line-height: 1; padding: 2px 8px; }
+
+.rcpt-body { padding: 16px 20px; overflow-y: auto; }
+.rcpt-empty { margin: 0; color: var(--ink-soft); font-size: 13.5px; line-height: 1.55; }
+
+.rcpt-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 14px;
+}
+
+.rcpt-tile { position: relative; }
+
+.rcpt-shot {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #fafcfd;
+  cursor: pointer;
+  overflow: hidden;
+}
+.rcpt-shot:hover { border-color: var(--accent); }
+
+.rcpt-img {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 130px;
+  color: var(--ink-faint);
+}
+.rcpt-img svg { width: 30px; height: 30px; }
+.rcpt-img img { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+.rcpt-meta { display: block; padding: 6px 2px 0; }
+.rcpt-name {
+  display: block;
+  font-size: 12px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rcpt-size { display: block; font-size: 11px; color: var(--ink-faint); }
+
+.rcpt-x {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  background: rgba(255, 255, 255, .92);
+  border-radius: 6px;
+  font-size: 15px;
+  line-height: 1;
+  padding: 3px 7px;
+}
+.rcpt-x:hover { background: #fdecea; color: var(--bad); }
+
+.rcpt-foot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 20px 14px;
+  border-top: 1px solid var(--line);
+}
+.rcpt-note { font-size: 11.5px; color: var(--ink-faint); }
+
+/* On a phone it is a sheet that comes up from the bottom, with the two
+   buttons where a thumb already is. */
+@media (max-width: 640px) {
+  .rcpt-panel {
+    top: auto;
+    bottom: 0;
+    left: 0;
+    transform: none;
+    width: 100%;
+    max-height: 88vh;
+    border-radius: 16px 16px 0 0;
+  }
+  .rcpt-foot {
+    padding-bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+  }
+  .rcpt-note { display: none; }
+  .rcpt-foot .mini { flex: 1; padding-top: 10px; padding-bottom: 10px; }
+  .rcpt-foot .spacer { display: none; }
+}

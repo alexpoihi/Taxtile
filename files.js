@@ -20,6 +20,7 @@
 const FILE_DB = 'taxtile-files';
 const FILE_STORE = 'attachments';
 const FILES_FOLDER = 'Invoices';              // a subfolder of Taxtile, in Drive
+const RECEIPTS_FOLDER = 'Receipts';           // its neighbour, for what you photograph
 const MAX_ATTACHMENT = 20 * 1024 * 1024;      // 20 MB — a scan, not a video
 
 const ATTACH_TYPES = /^(application\/pdf|image\/(png|jpeg|jpg|heic|heif|webp))$/i;
@@ -73,31 +74,52 @@ const allLocalFiles = () => fileTx('readonly', s => s.getAll());
 const driveReady = () =>
   typeof syncMeta === 'object' && syncMeta && syncMeta.connected && navigator.onLine;
 
-/* Invoices go in their own subfolder so the two JSON files stay findable.
-   Tracked by id like everything else, so moving or renaming it is fine. */
-async function ensureFilesFolder() {
-  if (syncMeta.filesFolderId) {
-    const have = await fileMeta(syncMeta.filesFolderId);
-    if (have && !have.trashed) return syncMeta.filesFolderId;
-    syncMeta.filesFolderId = '';
+/* Invoices and receipts go in their own subfolders of Taxtile, so the two
+   JSON files stay findable and the paperwork stays sorted. Each is tracked
+   by id like everything else, so moving or renaming one is fine.
+
+   `filesFolderId` is where the Invoices folder was remembered before there
+   was more than one, and is still read so nobody gets a second folder. */
+function rememberedFolder(name) {
+  if (!syncMeta.folderIds) syncMeta.folderIds = {};
+  if (name === FILES_FOLDER && !syncMeta.folderIds[name] && syncMeta.filesFolderId) {
+    syncMeta.folderIds[name] = syncMeta.filesFolderId;
+  }
+  return syncMeta.folderIds[name] || '';
+}
+
+function rememberFolder(name, id) {
+  if (!syncMeta.folderIds) syncMeta.folderIds = {};
+  syncMeta.folderIds[name] = id;
+  if (name === FILES_FOLDER) syncMeta.filesFolderId = id;     // older builds read this
+  saveSyncMeta();
+}
+
+async function ensureFilesFolder(name) {
+  name = name || FILES_FOLDER;
+
+  const known = rememberedFolder(name);
+  if (known) {
+    const have = await fileMeta(known);
+    if (have && !have.trashed) return known;
+    rememberFolder(name, '');
   }
 
   const parent = await ensureFolder();
   const q = encodeURIComponent(
-    "name='" + FILES_FOLDER + "' and mimeType='application/vnd.google-apps.folder' and trashed=false" +
+    "name='" + name + "' and mimeType='application/vnd.google-apps.folder' and trashed=false" +
     (parent ? " and '" + parent + "' in parents" : ''));
   const found = await driveFetch(
     'https://www.googleapis.com/drive/v3/files?q=' + q + '&spaces=drive&fields=files(id)&pageSize=5', {});
   if (found.ok) {
     const body = await found.json();
     if (body.files && body.files[0]) {
-      syncMeta.filesFolderId = body.files[0].id;
-      saveSyncMeta();
-      return syncMeta.filesFolderId;
+      rememberFolder(name, body.files[0].id);
+      return body.files[0].id;
     }
   }
 
-  const meta = { name: FILES_FOLDER, mimeType: 'application/vnd.google-apps.folder' };
+  const meta = { name, mimeType: 'application/vnd.google-apps.folder' };
   if (parent) meta.parents = [parent];
   const made = await driveFetch('https://www.googleapis.com/drive/v3/files?fields=id', {
     method: 'POST',
@@ -105,13 +127,13 @@ async function ensureFilesFolder() {
     body: JSON.stringify(meta)
   });
   if (!made.ok) return '';
-  syncMeta.filesFolderId = (await made.json()).id || '';
-  saveSyncMeta();
-  return syncMeta.filesFolderId;
+  const id = (await made.json()).id || '';
+  rememberFolder(name, id);
+  return id;
 }
 
-async function driveUploadBlob(name, blob) {
-  const folderId = await ensureFilesFolder();
+async function driveUploadBlob(name, blob, folder) {
+  const folderId = await ensureFilesFolder(folder);
   const type = blob.type || 'application/octet-stream';
   const meta = folderId ? { name, mimeType: type, parents: [folderId] } : { name, mimeType: type };
 
@@ -152,9 +174,30 @@ async function driveTrashFile(driveId) {
  * What the rest of the app calls
  * ------------------------------------------------------------------ */
 
-/* Take a dropped or chosen file and keep it. Returns the record that goes
-   on the bill: enough to name it and find it again, never the bytes. */
-async function attachFile(file) {
+/* Where a file ends up in Drive is decided by what it is paperwork for.
+   Both are subfolders of Taxtile, side by side. */
+const folderFor = kind => (kind === 'receipt' ? RECEIPTS_FOLDER : FILES_FOLDER);
+
+/* A file's Drive id is written back wherever that file is referenced. One
+   place to look, so a new kind of attachment does not need its own branch
+   here or in the pending-upload sweep. */
+function linkDriveId(fileId, driveId) {
+  let found = false;
+  const mark = rec => {
+    if (rec && rec.fileId === fileId && rec.driveId !== driveId) { rec.driveId = driveId; found = true; }
+  };
+
+  if (typeof bills === 'function') for (const b of bills()) mark(b.file);
+  for (const y of Object.values((state && state.years) || {})) {
+    for (const t of (y.transactions || [])) for (const r of (t.files || [])) mark(r);
+  }
+  return found;
+}
+
+/* Take a dropped, chosen or photographed file and keep it. Returns the
+   record that goes on the bill or the expense line: enough to name it and
+   find it again, never the bytes. */
+async function attachFile(file, kind) {
   if (!file) throw new Error('No file.');
   if (file.size > MAX_ATTACHMENT) {
     throw new Error('“' + file.name + '” is ' + Math.round(file.size / 1048576) +
@@ -165,17 +208,18 @@ async function attachFile(file) {
   }
 
   const id = 'f' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  const folder = folderFor(kind);
+  const thumb = typeof makeThumb === 'function' ? await makeThumb(file) : null;
+
   await putLocalFile({
     id, name: file.name, type: file.type || 'application/octet-stream',
-    size: file.size, blob: file, driveId: '', addedAt: Date.now()
+    size: file.size, blob: file, thumb, folder, driveId: '', addedAt: Date.now()
   });
 
   const rec = { fileId: id, name: file.name, type: file.type || '', size: file.size, driveId: '' };
-  /* Upload in the background: the bill is usable the moment it is local. */
+  /* Upload in the background: it is usable the moment it is local. */
   pushFileToDrive(id).then(driveId => {
-    if (!driveId) return;
-    const bill = bills().find(b => b.file && b.file.fileId === id);
-    if (bill) { bill.file.driveId = driveId; save(); }
+    if (driveId && linkDriveId(id, driveId)) save();
   }).catch(() => { /* stays local, retried on the next sync */ });
 
   return rec;
@@ -188,7 +232,7 @@ async function pushFileToDrive(fileId) {
   if (!rec || !rec.blob) return '';
   if (rec.driveId) return rec.driveId;
 
-  const driveId = await driveUploadBlob(rec.name, rec.blob);
+  const driveId = await driveUploadBlob(rec.name, rec.blob, rec.folder);
   if (driveId) {
     rec.driveId = driveId;
     await putLocalFile(rec);
@@ -207,12 +251,11 @@ async function pushPendingFiles() {
   for (const rec of local) {
     if (rec.driveId || !rec.blob) continue;
     try {
-      const driveId = await driveUploadBlob(rec.name, rec.blob);
+      const driveId = await driveUploadBlob(rec.name, rec.blob, rec.folder);
       if (!driveId) continue;
       rec.driveId = driveId;
       await putLocalFile(rec);
-      const bill = bills().find(b => b.file && b.file.fileId === rec.id);
-      if (bill) bill.file.driveId = driveId;
+      linkDriveId(rec.id, driveId);
       n++;
     } catch (e) { break; }        // Drive is unhappy; leave the rest for later
   }
@@ -236,8 +279,9 @@ async function getAttachment(rec) {
   const blob = await driveDownloadBlob(driveId);
   try {
     await putLocalFile({
-      id: rec.fileId, name: rec.name || 'invoice', type: blob.type || rec.type || '',
-      size: blob.size, blob, driveId, addedAt: Date.now()
+      id: rec.fileId, name: rec.name || 'attachment', type: blob.type || rec.type || '',
+      size: blob.size, blob, thumb: (local && local.thumb) || null,
+      folder: (local && local.folder) || '', driveId, addedAt: Date.now()
     });
   } catch (e) { /* viewing works even if caching does not */ }
   return blob;

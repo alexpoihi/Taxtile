@@ -365,6 +365,50 @@ unchanged until you override a line, at which point the panel stops claiming
 
 This is the proper way to handle **entertainment at 50%**.
 
+## Receipts
+
+Every line in **Vehicle Expenses** and **General Expenses** carries a
+paperclip. Press it and the receipt for that line goes on — on a phone,
+straight from the camera.
+
+That is the point of it. A thermal till receipt is unreadable long before
+the seven years Inland Revenue wants it for, so the photograph is the
+record and the paper is a formality. Photograph it at the counter, before
+it goes in a pocket.
+
+### What happens to the picture
+
+A phone photo is three to five megabytes of detail nobody needs. It is
+scaled to 2000px down the long edge first — still enough to read an A4
+supplier invoice — which takes a receipt to roughly a quarter of a
+megabyte. The original is kept whole only when it cannot be read here,
+which in practice means HEIC outside Safari.
+
+It is then saved twice: in this browser, so it opens instantly and still
+opens on a plane, and in **Taxtile / Receipts** in your Drive, beside
+*Taxtile / Invoices*. Drive is the copy that matters but never the one you
+wait for — the receipt is attached the moment it is local, and goes up
+afterwards. Photograph one in a car park with no signal and it will be
+waiting to upload when you are back in range.
+
+Each arrives in Drive named for the line it belongs to —
+`2026-12-02 Repco $54.20.jpg` — so the folder reads as a filing cabinet
+rather than a pile of IMG_4032s. A second shot of the same purchase, the
+long half of a receipt or the EFTPOS slip, is numbered after it.
+
+### A few things worth knowing
+
+- **More than one receipt a line is fine.** The clip shows how many.
+- **Removing one** deletes it here and moves it to the bin in Drive. The
+  expense line itself is untouched.
+- **Home Office lines have no clip.** Those rows are categories that
+  gather bank lines, not single purchases — the receipt belongs on the
+  payment, which is a Vehicle or General line.
+- **Nothing you put in the Drive folder yourself is visible to the app.**
+  It can only see files it created, which is the same `drive.file` scope
+  that keeps the rest of your Drive invisible to it. Add receipts through
+  the paperclip, not through Drive.
+
 ## Invoices
 
 Bill a customer, track who has paid, and print or save the invoice as a PDF.
@@ -629,6 +673,7 @@ not included, the same as the spreadsheet.
 | `budget.js` | the Budget page, kept separate from the tax code |
 | `styles.css` | all styling |
 | `app.js` | tax rates, calculations, pages, storage |
+| `receipts.js` | the camera, and the receipts on an expense line |
 | `sync.js` | the Google Drive backup |
 | `manifest.webmanifest` | what the phone reads when you install it |
 | `sw.js` | the service worker, so the installed app opens offline |

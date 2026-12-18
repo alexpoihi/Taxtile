@@ -235,7 +235,7 @@ function blankYear() {
 }
 
 function newTxn(fields) {
-  return Object.assign({
+  const t = Object.assign({
     id: newId(),
     date: '',
     payee: '',
@@ -248,8 +248,11 @@ function newTxn(fields) {
     claimPct: null,         // null = the usual share for its kind
     reconciled: true,       // imported lines start false
     source: 'manual',
+    files: [],              // receipts; see receipts.js
     fingerprint: ''
   }, fields);
+  if (!Array.isArray(t.files)) t.files = [];
+  return t;
 }
 
 /* A new year keeps the settings and the shape of the old one — premises,
@@ -1268,6 +1271,7 @@ function expensePage(kind, opts) {
       categoryCell('transactions.' + i + '.category', r.category, CATEGORY_KIND[kind], custom) +
       textCell('transactions.' + i + '.description', r.description, '—') +
       '<td class="act nowrap">' +
+      (typeof receiptClip === 'function' ? receiptClip(r) : '') +
       (typeof billForTxn === 'function' && billForTxn(r)
         ? '<button type="button" class="rm clip on" data-bill-file="' + billForTxn(r).id +
           '" title="Open the invoice behind this line">' + ICON_CLIP + '</button>'
