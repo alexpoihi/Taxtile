@@ -673,8 +673,30 @@ function mortgagePanel() {
 
 /* ---- the page ---- */
 
+/* Three jobs on one page: the budget itself, what was actually spent,
+   and the loans. They are read at different times and the page was long
+   enough that the bottom two were out of sight, so they get a tab each.
+   Held for the session only, like the tabs on Reconcile. */
+const BUDGET_TABS = [['budget', 'Budget'], ['expenses', 'Expenses'], ['mortgage', 'Mortgage']];
+let budgetTab = 'budget';
+
 pages.budget = function () {
   const f = budgetFigures();
+  const sets = budgetState.expenseSets || [];
+  const spent = sets.reduce((a, set) => a + setTotal(set), 0);
+  const owing = (budgetState.loans || []).reduce((a, l) => a + num(l.principal), 0);
+
+  const tabFigure = {
+    budget: (f.net < 0 ? '−' : '+') + fmt(Math.abs(f.net)) + ' a month',
+    expenses: sets.length ? fmt(spent) : 'nothing imported',
+    mortgage: (budgetState.loans || []).length ? fmt(owing) + ' owing' : 'no loans yet'
+  };
+
+  const tabs = '<div class="tabs" role="tablist">' + BUDGET_TABS.map(([key, label]) =>
+    '<button type="button" class="tab" role="tab" data-budget-tab="' + key + '"' +
+    (key === budgetTab ? ' aria-selected="true"' : '') + '>' +
+    '<span class="tab-label">' + label + '</span>' +
+    '<span class="tab-figure">' + esc(tabFigure[key]) + '</span></button>').join('') + '</div>';
 
   const notice = budgetNotice
     ? '<div class="b-notice' + (budgetNotice.error ? ' error' : '') + '">' +
@@ -683,10 +705,14 @@ pages.budget = function () {
       '<button type="button" class="rm" data-bdismiss title="Dismiss">×</button></div>'
     : '';
 
-  return '' +
-    '<div class="page-head"><h1>Budget</h1>' +
+  const head = '<div class="page-head"><h1>Budget</h1>' +
     '<p>Your personal budget. Kept entirely separate from your tax books — nothing here ' +
-    'reaches your income, expenses or the tax you owe.</p></div>' +
+    'reaches your income, expenses or the tax you owe.</p></div>' + tabs;
+
+  if (budgetTab === 'expenses') return head + notice + expensesSection();
+  if (budgetTab === 'mortgage') return head + notice + mortgagePanel();
+
+  return '' + head +
 
     '<div class="b-bar">' +
     '<label class="b-freq">Amounts entered' +
@@ -705,11 +731,7 @@ pages.budget = function () {
     ledgerColumn({ list: 'income', title: 'Income', tone: 'b-tone-pos', figures: f, resolved: f.incomeRes }) +
     ledgerColumn({ list: 'expenses', title: 'Outgoings', tone: 'b-tone-neg', figures: f, resolved: f.expenseRes }) +
     savingsColumn(f) +
-    '</div>' +
-
-    expensesSection() +
-
-    mortgagePanel();
+    '</div>';
 };
 
 /* ------------------------------------------------------------------ *

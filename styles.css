@@ -378,10 +378,14 @@ input[type="date"].blank::-webkit-calendar-picker-indicator { opacity: .45; }
   padding: 2px 5px;
 }
 
+/* Every × on the page deletes something, and it should say so before it
+   is hovered rather than after. The ones that are not deletes — the %,
+   the bolt, the paperclip, the send-back arrow — take their colour back
+   below; they only share the class for its shape. */
 .rm {
   border: 0;
   background: none;
-  color: var(--ink-faint);
+  color: var(--bad);
   cursor: pointer;
   font-size: 16px;
   line-height: 1;
@@ -389,6 +393,7 @@ input[type="date"].blank::-webkit-calendar-picker-indicator { opacity: .45; }
   border-radius: 5px;
 }
 .rm:hover { background: #fdecea; color: var(--bad); }
+.rm.pct, .rm.back, .rm.bolt, .rm.clip { color: var(--ink-faint); }
 
 .add {
   border: 1px dashed var(--line);
@@ -670,6 +675,36 @@ input[type="checkbox"] { accent-color: var(--accent); width: 15px; height: 15px;
      what actually get clipped at this width. */
   .grip-cell { display: none; }
   .cell.amount { padding-left: 2px; padding-right: 4px; }
+
+  /* ---- the expense tables on a phone ----
+
+     Six columns of typed-in text on a 375px screen, and the 16px above
+     left most of them showing three characters and an ellipsis. Smaller
+     type here buys back the words; iOS zooms in when a field under 16px
+     is tapped, which is the price, and the page zooms back out again.
+
+     Notes is the column you can lose: it is the only one that is a
+     remark rather than a figure, and it is still there on a laptop. */
+  .ledger .col-notes { display: none; }
+  .ledger .cell { font-size: 13px; }
+  .ledger .cell.amount { font-size: 13px; }
+  /* The date field is the widest thing in the row and none of it is
+     yours to shorten — a native date input prints the format the phone
+     is set to, and will not be talked down to two-digit years. What can
+     go is the calendar button beside it: tapping the field opens the
+     picker anyway, so the glyph was only ever taking up room. */
+  .ledger .cell[type="date"] { font-size: 11.5px; padding-left: 3px; padding-right: 0; }
+  .ledger .cell[type="date"]::-webkit-calendar-picker-indicator { display: none; }
+  .ledger .col-date, .ledger th.col-date { width: 92px; }
+  .ledger thead th { font-size: 9.5px; letter-spacing: .04em; }
+  .ledger td { padding: 3px 4px; }
+
+  /* "bank" is three characters too many when every one of them is taken
+     off a column that holds a shop name. Named through .ledger so these
+     outrank the base rule below, which this block sits above. */
+  .ledger .tag-long { display: none; }
+  .ledger .tag-short { display: inline; }
+  .ledger .from-bank { padding: 2px 4px; }
 }
 
 /* Only the very narrowest phones still have to give up the headline. */
@@ -857,6 +892,7 @@ td.num.in { color: var(--good); font-weight: 650; }
   padding: 2px 5px;
 }
 tbody tr.off .from-bank { opacity: .5; }
+.tag-short { display: none; }
 
 /* Narrow enough that the pills no longer fit across: tighten them first,
    and only scroll the track when even that is not enough. The scrollbar
@@ -888,31 +924,23 @@ tbody tr.off .from-bank { opacity: .5; }
 .amount-cell { display: flex; align-items: center; gap: 5px; justify-content: flex-end; }
 .amount-cell .cell.amount { flex: 1; min-width: 0; }
 
-.pct-badge {
-  flex: none;
-  font-size: 10px;
-  font-weight: 700;
-  color: var(--warn);
-  background: #fff4e0;
-  border-radius: 4px;
-  padding: 2px 4px;
-  font-variant-numeric: tabular-nums;
-  cursor: help;
-}
-
 .rm.pct, .rm.back {
   font-size: 11px;
   font-weight: 700;
   opacity: 0;
   transition: opacity .12s;
 }
+/* Wide enough for "100%" whatever it currently says, so a share being
+   set does not widen the column and shuffle the table along. */
+.rm.pct { min-width: 44px; text-align: center; }
 .rm.back { font-size: 14px; }
 tbody tr:hover .rm.pct, .rm.pct:focus-visible,
 tr:hover .rm.back, .rm.back:focus-visible { opacity: 1; }
 .rm.back:hover { background: var(--accent-wash); color: var(--accent); }
 .rm.pct:hover { background: #fff4e0; color: var(--warn); }
-tr:has(.pct-badge) .rm.pct { opacity: .55; }
 .rm.pct.set { opacity: 1; color: var(--warn); background: #fff4e0; }
+.rm.pct:disabled { opacity: .25; cursor: default; }
+tbody tr:hover .rm.pct:disabled { opacity: .25; }
 
 
 /* ---------- dragging a statement in ---------- */
@@ -1676,6 +1704,7 @@ tr:hover .rm.clip.rcpt.on { opacity: 1; }
   overflow: hidden;
 }
 .rcpt-panel.busy { opacity: .6; pointer-events: none; }
+.rcpt-panel.dragging { box-shadow: 0 10px 40px rgba(16, 32, 40, .3), 0 0 0 2px var(--accent); }
 
 .rcpt-head {
   display: flex;
@@ -1691,6 +1720,23 @@ tr:hover .rm.clip.rcpt.on { opacity: 1; }
 
 .rcpt-body { padding: 16px 20px; overflow-y: auto; }
 .rcpt-empty { margin: 0; color: var(--ink-soft); font-size: 13.5px; line-height: 1.55; }
+
+.rcpt-drop {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 26px 18px;
+  border: 1.5px dashed var(--line);
+  border-radius: 11px;
+  background: #fafcfd;
+  color: var(--ink-faint);
+  text-align: center;
+}
+.rcpt-drop svg { width: 26px; height: 26px; }
+.rcpt-drop p { margin: 0; font-size: 13px; color: var(--ink-soft); }
+.rcpt-drop.over { border-color: var(--accent); border-style: solid; background: var(--accent-wash); }
+.rcpt-drop.over svg { color: var(--accent); }
 
 .rcpt-grid {
   display: grid;

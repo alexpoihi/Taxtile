@@ -877,14 +877,14 @@ function applyRulesToUnreconciled() {
  * Small view helpers
  * ------------------------------------------------------------------ */
 
-function textCell(path, value, placeholder) {
-  return '<td><input class="cell" type="text" data-path="' + path + '" value="' + esc(value) +
-    '" placeholder="' + esc(placeholder || '') + '"></td>';
+function textCell(path, value, placeholder, cls) {
+  return '<td' + (cls ? ' class="' + cls + '"' : '') + '><input class="cell" type="text" data-path="' +
+    path + '" value="' + esc(value) + '" placeholder="' + esc(placeholder || '') + '"></td>';
 }
 
 function dateCell(path, value) {
-  return '<td><input class="cell" type="date" data-path="' + path + '" data-regroup value="' +
-    esc(value || '') + '"></td>';
+  return '<td class="col-date"><input class="cell" type="date" data-path="' + path +
+    '" data-regroup value="' + esc(value || '') + '"></td>';
 }
 
 function amountCell(path, value, badge) {
@@ -1254,8 +1254,16 @@ function expensePage(kind, opts) {
   const waiting = waitingOf(kind);
   const custom = customCategories(entries.map(e => e.r), CATEGORY_KIND[kind]);
 
+  /* A cell per column rather than a trailing colspan: a phone drops the
+     notes column, and a colspan that counted it would drag the figures
+     out of line with the rows beneath. */
+  const ledgerGroupRow = (label, subtotal) =>
+    '<tr class="group"><td colspan="3" class="gl">' + esc(label) + '</td>' +
+    '<td class="num gv">' + fmt(subtotal) + '</td>' +
+    '<td></td><td class="col-notes"></td><td></td></tr>';
+
   const body = monthGroups(entries).map(g =>
-    groupRow(g.label, g.subtotal, 3, 3) +
+    ledgerGroupRow(g.label, g.subtotal) +
     g.items.map(({ r, i }) =>
       '<tr' + (r.include === false ? ' class="off"' : '') + '>' +
       checkCell('transactions.' + i + '.include', r.include) +
@@ -1264,19 +1272,22 @@ function expensePage(kind, opts) {
       '<input class="cell" type="text" data-path="transactions.' + i + '.payee" value="' + esc(r.payee) +
       '" placeholder="—">' +
       (r.source === 'import'
-        ? '<span class="from-bank" title="Imported from your bank statement">bank</span>'
+        ? '<span class="from-bank" title="Imported from your bank statement">' +
+          '<span class="tag-long">bank</span><span class="tag-short">B</span></span>'
         : '') +
       '</div></td>' +
-      amountCell('transactions.' + i + '.amount', r.amount,
-        hasOwnClaim(r)
-          ? '<span class="pct-badge" title="' + claimPctOf(r) + '% of this is claimable — ' +
-            esc(fmt(claimedFrom(r))) + '">' + claimPctOf(r) + '%</span>'
-          : '') +
+      /* No badge beside the figure: the amount column is for the amount.
+         A line with a share of its own says so on its own % button. */
+      amountCell('transactions.' + i + '.amount', r.amount, '') +
       categoryCell('transactions.' + i + '.category', r.category, CATEGORY_KIND[kind], custom) +
-      textCell('transactions.' + i + '.description', r.description, '—') +
+      textCell('transactions.' + i + '.description', r.description, '—', 'col-notes') +
       '<td class="act nowrap">' +
       (r.source === 'import' ? sendBackBtn(i) : '') +
-      '<button type="button" class="rm pct" data-claim="' + i + '" title="Set how much of this you can claim">%</button>' +
+      '<button type="button" class="rm pct' + (hasOwnClaim(r) ? ' set' : '') +
+      '" data-claim="' + i + '" title="' +
+      (hasOwnClaim(r) ? claimPctOf(r) + '% of this is claimable — ' + esc(fmt(claimedFrom(r)))
+        : 'Set how much of this you can claim') +
+      '">' + (hasOwnClaim(r) ? claimPctOf(r) + '%' : '%') + '</button>' +
       /* The clips sit hard against the delete button. The receipt one goes
          last of the two because it is on every row: a bill arriving beside
          it then pushes nothing, and the two controls you reach for most
@@ -1296,14 +1307,15 @@ function expensePage(kind, opts) {
 
     '<div class="card add-top"><div class="card-head"><h2>' + opts.tableTitle + '</h2><div class="spacer"></div>' +
     '<span class="sub">Total <strong data-calc="' + opts.totalCalc + '">—</strong></span></div>' +
-    '<div class="card-body tight"><div class="table-scroll"><table>' +
-    '<thead><tr><th class="mid" title="Include in total">✓</th><th style="width:140px">Date</th><th>Supplier</th>' +
+    '<div class="card-body tight"><div class="table-scroll"><table class="ledger">' +
+    '<thead><tr><th class="mid" title="Include in total">✓</th>' +
+    '<th class="col-date" style="width:140px">Date</th><th>Supplier</th>' +
     '<th class="num" style="width:140px">Amount</th>' +
-    '<th>Category</th><th>Notes</th>' +
+    '<th>Category</th><th class="col-notes">Notes</th>' +
     '<th></th></tr></thead>' +
     '<tbody>' + (body || '<tr><td colspan="7" class="empty">Nothing here yet.</td></tr>') + '</tbody>' +
     '<tfoot><tr><td colspan="3" class="label">Total</td><td class="num" data-calc="' + opts.totalCalc +
-    '">—</td><td colspan="3"></td></tr></tfoot>' +
+    '">—</td><td></td><td class="col-notes"></td><td></td></tr></tfoot>' +
     '</table></div></div>' +
     waitingNote(waiting.length) +
     '<button type="button" class="add" data-add-txn="' + kind + '">+ Add expense</button></div>' +
@@ -1447,13 +1459,17 @@ pages.reconcile = function (c) {
       '<td>' + (CATEGORY_KIND[r.kind]
         ? categorySelect('transactions.' + i + '.category', r.category, CATEGORY_KIND[r.kind], custom)
         : '<span class="muted">—</span>') + '</td>' +
+      /* The % is always in the cell, greyed out until the line is
+         classified, rather than appearing at that moment. Appearing, it
+         widened the column and shifted every column left of it as you
+         worked down the queue — the table rewriting itself under you. */
       '<td class="act nowrap">' +
-      (CATEGORY_KIND[r.kind]
-        ? '<button type="button" class="rm pct' + (hasOwnClaim(r) ? ' set' : '') +
-          '" data-claim="' + i + '" title="' +
-          (hasOwnClaim(r) ? claimPctOf(r) + '% of this is claimable' : 'Set how much of this you can claim') +
-          '">' + (hasOwnClaim(r) ? claimPctOf(r) + '%' : '%') + '</button>'
-        : '') +
+      '<button type="button" class="rm pct' + (hasOwnClaim(r) ? ' set' : '') +
+      '" data-claim="' + i + '"' + (CATEGORY_KIND[r.kind] ? '' : ' disabled') + ' title="' +
+      (!CATEGORY_KIND[r.kind] ? 'Say what this is first'
+        : hasOwnClaim(r) ? claimPctOf(r) + '% of this is claimable'
+          : 'Set how much of this you can claim') +
+      '">' + (hasOwnClaim(r) ? claimPctOf(r) + '%' : '%') + '</button>' +
       '<button type="button" class="ok" data-accept="' + i + '"' + (r.kind ? '' : ' disabled') +
       ' title="Mark reconciled">OK</button>' +
       '<button type="button" class="rm bolt" data-make-rule="' + i + '"' + (r.kind ? '' : ' disabled') +
@@ -2229,6 +2245,11 @@ document.addEventListener('click', async e => {
     return;
   }
 
+  if (btn.dataset.budgetTab) {
+    budgetTab = btn.dataset.budgetTab; render();
+    return;
+  }
+
   if (btn.dataset.settingsTab) {
     state.settingsTab = btn.dataset.settingsTab; save(); render();
     return;
@@ -2649,6 +2670,9 @@ const logoDrop = e => draggingImage(e) && onLogoTab();
 const onBillsPage = () => state.page === 'bills';
 
 const showDrop = (on, asLogo) => {
+  /* With the receipts sheet open the drop has an obvious target of its
+     own, and the page-wide overlay would cover it over. */
+  if (on && typeof receiptSheetOpen === 'function' && receiptSheetOpen()) return;
   dropOverlay.classList.toggle('on', on);
   dropOverlay.setAttribute('aria-hidden', on ? 'false' : 'true');
   if (on) {
@@ -2689,6 +2713,11 @@ window.addEventListener('drop', e => {
 
   const files = e.dataTransfer.files;
   if (!files || !files.length) return;
+
+  /* An open receipts sheet is the target, whatever page is behind it. */
+  if (typeof receiptSheetOpen === 'function' && receiptSheetOpen()) {
+    if (receiptSheetTake(files)) return;
+  }
 
   /* On the Bills page, anything that looks like paperwork is an invoice.
      One drop can carry a whole folder of them, so they all go in. */

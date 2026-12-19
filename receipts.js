@@ -205,8 +205,14 @@ function sheetHtml(txn) {
     '<div class="rcpt-body">' +
     (list.length
       ? '<div class="rcpt-grid">' + list.map(receiptTile).join('') + '</div>'
-      : '<p class="rcpt-empty">Nothing attached yet. Photograph the receipt now — ' +
-        'thermal paper fades long before the seven years are up.</p>') +
+      : '<div class="rcpt-drop" data-rcpt-dropzone>' +
+        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" ' +
+        'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+        '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M7 10l5 5 5-5"/>' +
+        '<path d="M12 15V3"/></svg>' +
+        '<p>Nothing attached yet. Drag and drop here or ' +
+        '<button type="button" class="linkish" data-rcpt-pick>Choose file…</button></p>' +
+        '</div>') +
     '</div>' +
 
     '<div class="rcpt-foot">' +
@@ -296,6 +302,12 @@ async function takeReceiptFiles(input) {
   const txnId = input.dataset.forTxn;
   const files = Array.from(input.files || []);
   input.value = '';
+  await addReceiptFiles(txnId, files);
+}
+
+/* Chosen, photographed or dropped — the same handful of files landing on
+   the same line, so they go in by the same door. */
+async function addReceiptFiles(txnId, files) {
   if (!txnId || !files.length) return;
 
   const panel = document.querySelector('.rcpt-panel');
@@ -311,6 +323,50 @@ async function takeReceiptFiles(input) {
   paintSheet();
   if (failed.length) await notify('Not everything was added', failed.join('\n'));
 }
+
+/* ---- dropping onto the open sheet ----
+
+   The page already catches a drop anywhere on it and reads it as a bank
+   statement. With the sheet open the answer is never a bank statement:
+   whatever is dropped belongs to the line you have in front of you. The
+   page's handler asks here first, and this takes anything it can keep. */
+const receiptSheetOpen = () => !!sheetTxnId;
+
+function receiptSheetTake(files) {
+  const taken = Array.from(files).filter(f => /^(application\/pdf|image\/)/.test(f.type));
+  if (!taken.length) {
+    notify('Not a receipt', 'A receipt has to be a photo or a PDF.');
+    return true;                 // still ours: the sheet was the target
+  }
+  addReceiptFiles(sheetTxnId, taken);
+  return true;
+}
+
+/* The zone lights up while something is over it. dragenter and dragleave
+   fire for every child element on the way past, so the depth is counted
+   rather than trusted. */
+let sheetDragDepth = 0;
+const paintSheetDrag = on => {
+  const z = document.querySelector('[data-rcpt-dropzone]');
+  if (z) z.classList.toggle('over', on);
+  /* With receipts already on the line there is no zone to light, so the
+     panel itself answers — otherwise a drag over a full sheet looks like
+     a drag over nothing. */
+  const panel = document.querySelector('.rcpt-panel');
+  if (panel) panel.classList.toggle('dragging', on);
+};
+
+document.addEventListener('dragenter', e => {
+  if (!receiptSheetOpen()) return;
+  sheetDragDepth++;
+  paintSheetDrag(true);
+});
+document.addEventListener('dragleave', () => {
+  if (!receiptSheetOpen()) return;
+  sheetDragDepth = Math.max(0, sheetDragDepth - 1);
+  if (!sheetDragDepth) paintSheetDrag(false);
+});
+document.addEventListener('drop', () => { sheetDragDepth = 0; paintSheetDrag(false); });
 
 /* ------------------------------------------------------------------ *
  * Wiring
