@@ -515,7 +515,7 @@ function looseRow(l) {
     '</div>' +
 
     '<label class="loose-field wide"><span>Supplier</span>' +
-    '<input class="cell" type="text" placeholder="who you paid" ' +
+    '<input class="cell" type="text" ' +
     'data-loose-supplier="' + esc(l.id) + '" value="' + esc(l.supplier || '') + '"></label>' +
 
     '<label class="loose-field wide"><span>Category</span>' + looseCategorySelect(l) + '</label>' +
@@ -540,8 +540,11 @@ function looseRow(l) {
  * ------------------------------------------------------------------ */
 
 let pickLooseId = null;
+let pickKind = 'other';          // which of the two tables is in front
 
-function pickTable(kind, title) {
+const PICK_TABS = [['other', 'General Expenses'], ['vehicle', 'Vehicle Expenses']];
+
+function pickTable(kind) {
   const entries = typeof acceptedOf === 'function' ? acceptedOf(kind) : [];
 
   const body = monthGroups(entries).map(g =>
@@ -556,8 +559,7 @@ function pickTable(kind, title) {
       '</tr>').join('')
   ).join('');
 
-  return '<div class="card"><div class="card-head"><h2>' + title + '</h2></div>' +
-    '<div class="card-body tight"><div class="table-scroll"><table>' +
+  return '<div class="card"><div class="card-body tight"><div class="table-scroll"><table>' +
     '<thead><tr><th class="mid" style="width:120px">Date</th><th>Supplier</th>' +
     '<th class="num" style="width:120px">Amount</th>' +
     '<th>Category</th><th>Notes</th></tr></thead>' +
@@ -578,8 +580,11 @@ function pickSheetHtml(l) {
     '<button type="button" class="rm rcpt-close" data-pick-close aria-label="Close">×</button></div>' +
 
     '<div class="rcpt-body pick-body">' +
-    pickTable('other', 'General Expenses') +
-    pickTable('vehicle', 'Vehicle Expenses') +
+    '<div class="tabs" role="tablist">' + PICK_TABS.map(([kind, label]) =>
+      '<button type="button" class="tab" role="tab" data-pick-tab="' + kind + '"' +
+      (kind === pickKind ? ' aria-selected="true"' : '') + '>' +
+      '<span class="tab-label">' + label + '</span></button>').join('') + '</div>' +
+    pickTable(pickKind) +
     '</div></div>';
 }
 
@@ -592,7 +597,7 @@ function paintPickSheet() {
   el.classList.add('on');
 }
 
-function openLinePick(looseId) { pickLooseId = looseId; paintPickSheet(); }
+function openLinePick(looseId) { pickLooseId = looseId; pickKind = 'other'; paintPickSheet(); }
 function closeLinePick() { pickLooseId = null; paintPickSheet(); }
 
 document.addEventListener('click', e => {
@@ -680,6 +685,7 @@ document.addEventListener('click', async e => {
 
   if (el.dataset.looseChoose) { openLinePick(el.dataset.looseChoose); return; }
   if (el.dataset.pickClose != null) { closeLinePick(); return; }
+  if (el.dataset.pickTab) { pickKind = el.dataset.pickTab; paintPickSheet(); return; }
 
   if (el.dataset.looseLink) {
     const [looseId, txnId] = el.dataset.looseLink.split('|');
