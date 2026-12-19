@@ -1757,13 +1757,25 @@ tr:hover .rm.clip.rcpt.on { opacity: 1; }
 .loose-list { display: flex; flex-direction: column; gap: 16px; }
 
 .loose-row {
+  position: relative;
   display: flex;
   gap: 14px;
   align-items: flex-start;
-  padding-bottom: 16px;
+  padding: 0 34px 16px 0;
   border-bottom: 1px solid var(--line-soft);
 }
 .loose-row:last-child { padding-bottom: 0; border-bottom: 0; }
+
+/* Top right of the line, clear of the fields: deleting a receipt is the
+   one thing here you cannot undo, so it sits where nothing else is. */
+.loose-x {
+  position: absolute;
+  top: 0;
+  right: 0;
+  font-size: 17px;
+  line-height: 1;
+  padding: 3px 8px;
+}
 
 .loose-shot {
   flex: 0 0 96px;
@@ -1784,6 +1796,15 @@ tr:hover .rm.clip.rcpt.on { opacity: 1; }
 .loose-field { display: flex; flex-direction: column; gap: 3px; }
 .loose-field > span { font-size: 11px; color: var(--ink-faint); font-weight: 600; }
 .loose-field input { width: 150px; }
+
+/* Supplier and category each get the width of the row. A shop name is
+   longer than a date, and a category is longer than both. */
+.loose-field.wide { margin-bottom: 10px; }
+.loose-field.wide input, .loose-field.wide select { width: 100%; max-width: 420px; }
+
+/* A tray row is a little form, not a table row, so its fields are drawn
+   as fields: a table hides the border until you reach for the cell. */
+.loose-field > .cell { border-color: var(--line); background: #fff; }
 .loose-field .box {
   display: flex;
   align-items: center;
@@ -1816,8 +1837,16 @@ tr:hover .rm.clip.rcpt.on { opacity: 1; }
 .loose-none { margin: 0; font-size: 12.5px; color: var(--ink-soft); }
 
 .loose-pick { margin-top: 10px; }
-.loose-pick label { font-size: 11.5px; color: var(--ink-faint); display: flex; align-items: center; gap: 8px; }
-.loose-pick select { max-width: 320px; font-size: 12px; }
+
+/* ---- picking the line out of the expense tables ---- */
+
+.rcpt-panel.wide { width: min(900px, calc(100vw - 32px)); max-height: min(86vh, 820px); }
+.pick-body { padding: 14px 16px; background: var(--bg); }
+.pick-body .card { margin-bottom: 14px; }
+.pick-body .card:last-child { margin-bottom: 0; }
+
+.pick-row { cursor: pointer; }
+.pick-row:hover > td { background: var(--accent-wash); }
 
 @media (max-width: 640px) {
   .loose-row { gap: 10px; }
@@ -1827,9 +1856,6 @@ tr:hover .rm.clip.rcpt.on { opacity: 1; }
   .loose-field input, .loose-field .box input { width: 118px; }
   .loose-matches { flex-direction: column; }
   .rcpt-match { width: 100%; }
-  .loose-pick select { max-width: 100%; }
-}
-
-@media (max-width: 640px) {
-  .loose-pick label { flex-direction: column; align-items: stretch; gap: 4px; }
+  .loose-field.wide input, .loose-field.wide select { max-width: 100%; }
+  .loose-pick .mini { width: 100%; }
 }

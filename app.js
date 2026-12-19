@@ -1399,6 +1399,11 @@ const BLANK_ROW = {
 let importDraft = null;      // deliberately not saved: a draft dies with the tab
 let queueLimit = 25;
 
+/* Reconcile does two jobs — the bank's side and the paper's side — and
+   they are rarely done in the same sitting. A tab each, held for the
+   session only: which one you were on is not worth saving. */
+let reconcileTab = 'queue';
+
 function kindSelect(path, value) {
   return '<select class="cell select" data-path="' + path + '" data-rerender>' +
     '<option value=""' + (value ? '' : ' selected') + '>— choose —</option>' +
@@ -1461,16 +1466,30 @@ pages.reconcile = function (c) {
 
   const agreed = Math.abs(c.difference) < 0.005;
 
-  return '' +
-    '<div class="page-head"><h1>Reconcile</h1>' +
+  const waitingReceipts = typeof loose === 'function' ? loose().length : 0;
+  const tabs = '<div class="tabs" role="tablist">' +
+    '<button type="button" class="tab" role="tab" data-recon-tab="queue"' +
+    (reconcileTab === 'queue' ? ' aria-selected="true"' : '') + '>' +
+    '<span class="tab-label">Reconciliation</span>' +
+    '<span class="tab-figure"><strong data-calc="bank.unreconciled">—</strong> waiting</span></button>' +
+    '<button type="button" class="tab" role="tab" data-recon-tab="receipts"' +
+    (reconcileTab === 'receipts' ? ' aria-selected="true"' : '') + '>' +
+    '<span class="tab-label">Receipts</span>' +
+    '<span class="tab-figure">' + waitingReceipts + ' waiting</span></button></div>';
+
+  const head = '<div class="page-head"><h1>Reconcile</h1>' +
     '<p>Bring in your bank statement, say what each line was, and check the totals agree with the bank.</p></div>' +
+    tabs;
+
+  /* The paper's side of the same job: a receipt with no line is unfinished
+     business you can act on without waiting for the bank. */
+  if (reconcileTab === 'receipts') {
+    return head + (typeof looseTray === 'function' ? looseTray() : '');
+  }
+
+  return '' + head +
 
     (importDraft ? importStep2() : importStep1()) +
-
-    /* Above the queue on purpose: a receipt with no line is the same
-       unfinished business, and it is the half you can act on without
-       waiting for the bank. */
-    (typeof looseTray === 'function' ? looseTray() : '') +
 
     '<div class="card"><div class="card-head"><h2>To Reconcile</h2>' +
     '<span class="sub"><strong data-calc="bank.unreconciled">—</strong> waiting</span>' +
@@ -1538,13 +1557,12 @@ function importStep1() {
   return '<div class="card"><div class="card-head"><h2>Import a Bank Statement</h2>' +
     '<span class="sub">CSV from any NZ bank</span></div>' +
     '<div class="card-body">' +
-    '<p class="prose">Download a CSV of your transactions from internet banking. ' +
-    'Dates are read day first, so 03/04/2026 is 3 April. Lines already in your books are skipped.</p>' +
+    '<p class="prose">Download a CSV of your bank statement here.</p>' +
     '<div class="dropzone"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" ' +
     'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
     '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M7 10l5 5 5-5"/><path d="M12 15V3"/></svg>' +
-    '<strong>Drag a CSV anywhere onto this page</strong>' +
-    '<button type="button" class="mini primary" data-choose-csv>or choose a file…</button></div>' +
+    '<strong>Drag a CSV here</strong>' +
+    '<button type="button" class="mini primary" data-choose-csv>or choose a file</button></div>' +
     '<input type="file" id="csvFile" accept=".csv,text/csv,text/plain" hidden>' +
     '</div></div>';
 }
@@ -2184,6 +2202,11 @@ document.addEventListener('click', async e => {
 
   if (btn.dataset.tab) {
     state.expenseTab = btn.dataset.tab; save(); render();
+    return;
+  }
+
+  if (btn.dataset.reconTab) {
+    reconcileTab = btn.dataset.reconTab; render();
     return;
   }
 

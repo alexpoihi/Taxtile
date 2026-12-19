@@ -401,7 +401,7 @@ async function addLooseReceipt(file) {
   const named = new File([smaller], day + ' Receipt' + ext, { type: smaller.type });
 
   const rec = await attachFile(named, 'receipt');
-  loose().push({ id: newId(), file: rec, date: day, amount: '', takenAt });
+  loose().push({ id: newId(), file: rec, date: day, amount: '', supplier: '', category: '', takenAt });
   save();
 }
 
@@ -409,6 +409,7 @@ async function addLooseReceipt(file) {
    typed one, is worth far more than being a day closer. */
 function looseMatches(l) {
   const want = l.amount !== '' && l.amount != null ? amt(l.amount) : null;
+  const who = String(l.supplier || '').trim();
 
   return txns()
     .filter(t => t.direction === 'out')
@@ -416,7 +417,10 @@ function looseMatches(l) {
       const gap = dayGap(l.date, t.date);
       if (gap > RCPT_MATCH_DAYS) return null;
       if (want != null && Math.abs(amt(t.amount) - want) > RCPT_MATCH_CENTS) return null;
-      return { txn: t, gap, score: (want != null ? 2 : 0) + (1 - gap / RCPT_MATCH_DAYS) };
+      /* A supplier you have typed is worth as much as the amount: the bank
+         writes the same name on the line, give or take a branch number. */
+      const named = who && typeof similarity === 'function' ? similarity(who, t.payee || '') : 0;
+      return { txn: t, gap, score: (want != null ? 2 : 0) + named * 2 + (1 - gap / RCPT_MATCH_DAYS) };
     })
     .filter(Boolean)
     .sort((a, b) => b.score - a.score)
@@ -432,8 +436,15 @@ async function attachLoose(looseId, txnId) {
 
   if (!Array.isArray(txn.files)) txn.files = [];
   const rec = Object.assign({}, l.file);
-  const wanted = receiptName(txn, rec);
 
+  /* What you typed on the receipt fills whatever the line is still
+     missing. The bank's own wording wins where there is any — it is what
+     the statement will be read against. Done before the file is named,
+     so a line that had no payee still gets one in the filename. */
+  if (!String(txn.payee || '').trim() && l.supplier) txn.payee = l.supplier;
+  if (!String(txn.category || '').trim() && l.category) txn.category = l.category;
+
+  const wanted = receiptName(txn, rec);
   txn.files.push(rec);
   state.loose = loose().filter(x => x.id !== looseId);
   save();
@@ -461,14 +472,23 @@ async function dropLoose(looseId) {
 
 /* ---- the tray ---- */
 
+/* The categories a receipt could carry, which is both expense tables'
+   worth: until it is on a line nobody knows which of the two it is. */
+function looseCategorySelect(l) {
+  const groups = []
+    .concat((CATEGORIES.otherExpenses || []).map(g => ['General · ' + g[0], g[1]]))
+    .concat((CATEGORIES.vehicle || []).map(g => ['Vehicle · ' + g[0], g[1]]));
+
+  return '<select class="cell select" data-loose-category="' + esc(l.id) + '">' +
+    '<option value=""' + (l.category ? '' : ' selected') + '>—</option>' +
+    groups.map(([label, items]) => '<optgroup label="' + esc(label) + '">' +
+      items.map(v => '<option' + (v === l.category ? ' selected' : '') + '>' + esc(v) + '</option>').join('') +
+      '</optgroup>').join('') +
+    '</select>';
+}
+
 function looseRow(l) {
   const matches = looseMatches(l);
-  /* The escape hatch, so it holds every line and not a recent slice of
-     them: a receipt that surfaces months late still has to be filable.
-     The ones already offered above are left out rather than listed twice. */
-  const others = txns()
-    .filter(t => t.direction === 'out' && !matches.some(m => m.txn.id === t.id))
-    .sort((a, b) => (a.date < b.date ? 1 : -1));
 
   const chip = m =>
     '<button type="button" class="rcpt-match" data-loose-link="' + esc(l.id) + '|' + esc(m.txn.id) + '">' +
@@ -477,6 +497,9 @@ function looseRow(l) {
     '</button>';
 
   return '<div class="loose-row">' +
+    '<button type="button" class="rm loose-x" data-loose-drop="' + esc(l.id) + '" ' +
+    'title="Delete this receipt" aria-label="Delete this receipt">×</button>' +
+
     '<button type="button" class="loose-shot" data-rcpt-loose-open="' + esc(l.id) + '" ' +
     'title="Open ' + esc(l.file.name || 'receipt') + '">' +
     '<span class="rcpt-img" data-rcpt-thumb="' + esc(l.file.fileId) + '">' + ICON_DOC + '</span></button>' +
@@ -489,26 +512,97 @@ function looseRow(l) {
     '<span class="box"><span class="pre">$</span>' +
     '<input class="cell" type="text" inputmode="decimal" placeholder="optional" ' +
     'data-loose-amount="' + esc(l.id) + '" value="' + esc(l.amount || '') + '"></span></label>' +
-    '<span class="fill"></span>' +
-    '<button type="button" class="rm" data-loose-drop="' + esc(l.id) + '" ' +
-    'title="Delete this receipt">×</button>' +
     '</div>' +
 
-    (matches.length
-      ? '<div class="loose-matches">' + matches.map(chip).join('') + '</div>'
-      : '<p class="loose-none">No bank line within a fortnight of that date' +
-        (l.amount ? ' for that amount' : '') + '. Type the amount, correct the date, ' +
-        'or pick the line yourself.</p>') +
+    '<label class="loose-field wide"><span>Supplier</span>' +
+    '<input class="cell" type="text" placeholder="who you paid" ' +
+    'data-loose-supplier="' + esc(l.id) + '" value="' + esc(l.supplier || '') + '"></label>' +
 
-    '<div class="loose-pick"><label>Or choose a line' +
-    '<select data-loose-pick="' + esc(l.id) + '">' +
-    '<option value="">—</option>' +
-    others.map(t => '<option value="' + esc(t.id) + '">' + esc(niceDate(t.date)) + ' · ' +
-      esc(t.payee || '(no payee)') + ' · ' + esc(fmt(amt(t.amount))) + '</option>').join('') +
-    '</select></label></div>' +
+    '<label class="loose-field wide"><span>Category</span>' + looseCategorySelect(l) + '</label>' +
+
+    (matches.length ? '<div class="loose-matches">' + matches.map(chip).join('') + '</div>' : '') +
+
+    '<div class="loose-pick">' +
+    '<button type="button" class="mini" data-loose-choose="' + esc(l.id) + '">Or choose a line</button>' +
+    '</div>' +
 
     '</div></div>';
 }
+
+/* ------------------------------------------------------------------ *
+ * Choosing the line yourself
+ *
+ * The suggestions only reach a fortnight either side, and a receipt that
+ * surfaces months late still has to be filable. So the escape hatch is
+ * the two expense tables themselves, drawn the way they are drawn on
+ * Expenses — you are looking for a line you recognise, and you recognise
+ * it by the shape it already has.
+ * ------------------------------------------------------------------ */
+
+let pickLooseId = null;
+
+function pickTable(kind, title) {
+  const entries = typeof acceptedOf === 'function' ? acceptedOf(kind) : [];
+
+  const body = monthGroups(entries).map(g =>
+    groupRow(g.label, g.subtotal, 2, 2) +
+    g.items.map(({ r }) =>
+      '<tr class="pick-row" data-line-pick="' + esc(r.id) + '">' +
+      '<td class="muted nowrap mid">' + niceDate(r.date) + '</td>' +
+      '<td>' + esc(r.payee || '—') + '</td>' +
+      '<td class="num">' + fmt(amt(r.amount)) + '</td>' +
+      '<td>' + esc(r.category || '—') + '</td>' +
+      '<td class="muted">' + esc(r.description || '—') + '</td>' +
+      '</tr>').join('')
+  ).join('');
+
+  return '<div class="card"><div class="card-head"><h2>' + title + '</h2></div>' +
+    '<div class="card-body tight"><div class="table-scroll"><table>' +
+    '<thead><tr><th class="mid" style="width:120px">Date</th><th>Supplier</th>' +
+    '<th class="num" style="width:120px">Amount</th>' +
+    '<th>Category</th><th>Notes</th></tr></thead>' +
+    '<tbody>' + (body || '<tr><td colspan="5" class="empty">Nothing here yet.</td></tr>') + '</tbody>' +
+    '</table></div></div></div>';
+}
+
+function pickSheetHtml(l) {
+  const sub = [niceDate(l.date), l.supplier || '', l.amount ? fmt(amt(l.amount)) : '']
+    .filter(x => x && x !== '—').join(' · ');
+
+  return '<div class="rcpt-scrim" data-pick-close></div>' +
+    '<div class="rcpt-panel wide" role="dialog" aria-modal="true" aria-label="Choose a line">' +
+
+    '<div class="rcpt-head"><div><h2>Choose a line</h2>' +
+    '<span class="sub">' + (sub ? esc(sub) + ' — pick' : 'Pick') + ' the expense this receipt belongs to</span></div>' +
+    '<div class="spacer"></div>' +
+    '<button type="button" class="rm rcpt-close" data-pick-close aria-label="Close">×</button></div>' +
+
+    '<div class="rcpt-body pick-body">' +
+    pickTable('other', 'General Expenses') +
+    pickTable('vehicle', 'Vehicle Expenses') +
+    '</div></div>';
+}
+
+function paintPickSheet() {
+  const el = document.getElementById('lineSheet');
+  if (!el) return;
+  const l = pickLooseId ? loose().find(x => x.id === pickLooseId) : null;
+  if (!l) { el.classList.remove('on'); el.innerHTML = ''; pickLooseId = null; return; }
+  el.innerHTML = pickSheetHtml(l);
+  el.classList.add('on');
+}
+
+function openLinePick(looseId) { pickLooseId = looseId; paintPickSheet(); }
+function closeLinePick() { pickLooseId = null; paintPickSheet(); }
+
+document.addEventListener('click', e => {
+  if (e.target && e.target.classList && e.target.classList.contains('rcpt-scrim') &&
+      e.target.dataset.pickClose != null) closeLinePick();
+});
+
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && pickLooseId) { e.stopPropagation(); closeLinePick(); }
+}, true);
 
 function looseTray() {
   const all = loose();
@@ -584,6 +678,9 @@ document.addEventListener('click', async e => {
 
   if (el.dataset.loosePickFile != null) { pickLoose('file'); return; }
 
+  if (el.dataset.looseChoose) { openLinePick(el.dataset.looseChoose); return; }
+  if (el.dataset.pickClose != null) { closeLinePick(); return; }
+
   if (el.dataset.looseLink) {
     const [looseId, txnId] = el.dataset.looseLink.split('|');
     await attachLoose(looseId, txnId);
@@ -607,6 +704,15 @@ document.addEventListener('click', async e => {
   }
 });
 
+document.addEventListener('click', async e => {
+  const row = e.target.closest && e.target.closest('[data-line-pick]');
+  if (!row || !pickLooseId) return;
+  const looseId = pickLooseId;
+  closeLinePick();
+  await attachLoose(looseId, row.dataset.linePick);
+  render();
+});
+
 /* The two fields re-rank the suggestions, but not while they are being
    typed in: typing "2" into a year makes 0002-06-14 a valid date and
    fires change at once, and redrawing there would destroy the input
@@ -615,11 +721,12 @@ let looseRedraw = false;
 
 document.addEventListener('input', e => {
   const t = e.target;
-  const id = t.dataset && (t.dataset.looseDate || t.dataset.looseAmount);
+  const id = t.dataset && (t.dataset.looseDate || t.dataset.looseAmount || t.dataset.looseSupplier);
   if (!id) return;
   const l = loose().find(x => x.id === id);
   if (!l) return;
   if (t.dataset.looseDate) l.date = t.value;
+  else if (t.dataset.looseSupplier) l.supplier = t.value;
   else l.amount = t.value;
   save();
   looseRedraw = true;
@@ -627,7 +734,7 @@ document.addEventListener('input', e => {
 
 document.addEventListener('focusout', e => {
   const t = e.target;
-  if (!t.dataset || !(t.dataset.looseDate || t.dataset.looseAmount)) return;
+  if (!t.dataset || !(t.dataset.looseDate || t.dataset.looseAmount || t.dataset.looseSupplier)) return;
   if (!looseRedraw) return;
   looseRedraw = false;
   setTimeout(() => {
@@ -636,9 +743,11 @@ document.addEventListener('focusout', e => {
   }, 150);
 });
 
-document.addEventListener('change', async e => {
+document.addEventListener('change', e => {
   const t = e.target;
-  if (!t.dataset || !t.dataset.loosePick || !t.value) return;
-  await attachLoose(t.dataset.loosePick, t.value);
-  render();
+  if (!t.dataset || !t.dataset.looseCategory) return;
+  const l = loose().find(x => x.id === t.dataset.looseCategory);
+  if (!l) return;
+  l.category = t.value;
+  save();
 });
