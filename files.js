@@ -204,6 +204,11 @@ function linkDriveId(fileId, driveId) {
   for (const y of Object.values((state && state.years) || {})) {
     for (const t of (y.transactions || [])) for (const r of (t.files || [])) mark(r);
   }
+  /* Receipts waiting for a line are held outside the years, so they are
+     their own place to look. Missed here, a receipt photographed on the
+     phone reaches Drive but nothing in the books says where it went, and
+     the next device to open them is told it was never uploaded. */
+  for (const l of ((state && state.loose) || [])) mark(l.file);
   return found;
 }
 
@@ -260,6 +265,16 @@ async function pushPendingFiles() {
   let n = 0;
   let local = [];
   try { local = await allLocalFiles(); } catch (e) { return 0; }
+
+  /* An upload that finished before its record was written into the books
+     had nothing to write back to. The file is in Drive and this device
+     can still open it from here, so the gap only shows on the next device
+     — which is too late to notice. Repair it on the way past. */
+  let relinked = false;
+  for (const rec of local) {
+    if (rec.driveId && linkDriveId(rec.id, rec.driveId)) relinked = true;
+  }
+  if (relinked) save();
 
   for (const rec of local) {
     if (rec.driveId || !rec.blob) continue;
