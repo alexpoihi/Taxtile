@@ -1663,6 +1663,7 @@ tr:hover .rm.clip.rcpt.on { opacity: 1; }
   padding: 16px 16px 12px 20px;
   border-bottom: 1px solid var(--line);
 }
+.rcpt-head .spacer { flex: 1; }
 .rcpt-head h2 { margin: 0; font-size: 15px; letter-spacing: -.1px; }
 .rcpt-head .sub { display: block; margin-top: 2px; font-size: 12px; color: var(--ink-faint); }
 .rcpt-close { font-size: 20px; line-height: 1; padding: 2px 8px; }
