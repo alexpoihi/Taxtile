@@ -1934,6 +1934,7 @@ function render() {
   const pill = document.getElementById('syncPill');
   if (pill && typeof paintSyncPill === 'function') paintSyncPill(pill);
   if (state.page === 'reconcile' && typeof paintLooseThumbs === 'function') paintLooseThumbs();
+  showSelectedTab();
   refresh();
 
   if (keep) {
@@ -1946,6 +1947,24 @@ function render() {
       el.focus();
       if (keep.start != null) { try { el.setSelectionRange(keep.start, keep.end); } catch (e) { /* ignore */ } }
     }
+  }
+}
+
+/* On a narrow screen a row of tabs scrolls, and the one you are on can
+   start out past the right edge — a page that opens looking like none of
+   its tabs is chosen. Bring it into the track before it is seen. */
+function showSelectedTab() {
+  for (const track of pageEl.querySelectorAll('.tabs')) {
+    if (track.scrollWidth <= track.clientWidth) continue;
+    const on = track.querySelector('[aria-selected="true"]');
+    if (!on) continue;
+    /* Measured off the boxes themselves: the track is not positioned, so
+       offsetLeft here would be against something further up the page. */
+    const t = track.getBoundingClientRect();
+    const b = on.getBoundingClientRect();
+    const pad = 4;
+    if (b.right > t.right - pad) track.scrollLeft += b.right - t.right + pad;
+    else if (b.left < t.left + pad) track.scrollLeft -= t.left + pad - b.left;
   }
 }
 
