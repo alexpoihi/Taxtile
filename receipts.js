@@ -517,14 +517,13 @@ function looseTray() {
       ? all.length + ' with no line yet'
       : 'photograph one before the paper fades') + '</span>' +
     '<div class="spacer"></div>' +
-    (hasCamera() ? '<button type="button" class="mini primary" data-loose-camera>Take a photo</button>' : '') +
-    '<button type="button" class="mini" data-loose-pick-file>Add receipts</button></div>';
+    '<button type="button" class="mini primary" data-loose-pick-file>' +
+    (hasCamera() ? 'Add Receipt' : 'Add Receipts') + '</button></div>';
 
   if (!all.length) {
     return '<div class="card">' + head +
-      '<div class="card-body"><p class="prose" style="margin:0">Nothing waiting. ' +
-      'A receipt photographed here is parked until the payment turns up on your statement, ' +
-      'which is usually a day or two — so you can take it at the counter and deal with it later.</p>' +
+      '<div class="card-body"><p class="prose" style="margin:0">Nothing Waiting. ' +
+      'A receipt photographed here is parked until the payment turns up on your statement.</p>' +
       '</div></div>';
   }
 
@@ -583,7 +582,6 @@ document.addEventListener('click', async e => {
   const el = e.target.closest && e.target.closest('button');
   if (!el) return;
 
-  if (el.dataset.looseCamera != null) { pickLoose(hasCamera() ? 'camera' : 'file'); return; }
   if (el.dataset.loosePickFile != null) { pickLoose('file'); return; }
 
   if (el.dataset.looseLink) {
