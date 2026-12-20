@@ -679,7 +679,7 @@ input[type="checkbox"] { accent-color: var(--accent); width: 15px; height: 15px;
   .b-bar .mini { flex: 1 1 auto; white-space: nowrap; }
   .b-freq { flex: 1 1 100%; }
   .b-freq select { flex: 1; }
-  .inv-bar, .b-expenses-head { flex-wrap: wrap; }
+  .inv-bar, .b-expenses-head, .tray-bar { flex-wrap: wrap; }
 
   /* Reordering rows is a drag of the mouse, which a touch screen has no way
      of doing. The column it costs is better spent on the figures, which are
@@ -710,41 +710,22 @@ input[type="checkbox"] { accent-color: var(--accent); width: 15px; height: 15px;
   .ledger thead th { font-size: 9.5px; letter-spacing: .04em; }
   .ledger td { padding: 3px 4px; }
 
-  /* The action cell was 99px of a 375px row, and 44 of those were a claim
-     share almost never set on a phone. It and the send-back arrow come
-     down to the glyph and its padding; what they give up goes to Supplier,
-     Amount and Category, which are the columns holding actual words.
-
-     The paperclip and the delete are left alone deliberately — they are
-     the two a thumb actually goes for, and they are already at the small
-     end of a comfortable target. */
+  /* The claim share and the send-back arrow come down to the glyph and its
+     padding. The paperclip and the delete are left alone — they are the two
+     a thumb actually goes for. */
   .ledger .rm.pct { min-width: 0; padding: 4px 3px; font-size: 10px; }
   .ledger .rm.back { padding: 4px 3px; font-size: 12px; }
-  .ledger td.act { padding-left: 0; padding-right: 2px; }
 
-  /* Left to size itself, the table came out 100px wider than the screen:
-     a native date input will not be talked below about 95px, and the
-     columns after it were pushed off the edge — Category half cut, the
-     paperclip and the delete not reachable without dragging the table
-     sideways.
-
-     Fixed layout is the only way to be obeyed here. Every column is given
-     its share outright, the sideways scroll goes, and the two columns
-     holding actual words get what the date and the buttons were taking. */
-  .ledger { table-layout: fixed; }
-  .ledger th.mid { width: 24px; }
-  .ledger .col-date, .ledger th.col-date { width: 86px; }
-  .ledger .col-amount, .ledger th.col-amount { width: 62px; }
   /* The month subtotal carries 10px of gutter either side from the base
-     rule, which on a phone is a sixth of the column it sits in — enough
-     to push "$129.17" out of its own cell. */
+     rule, which on a phone is a sixth of the column it sits in. */
   .ledger tbody tr.group td { padding: 6px 4px; }
-  .ledger th:last-child { width: 62px; }
-  .ledger td, .ledger th { overflow: hidden; }
-  /* The gutter either side of each control, not the control itself: the
-     paperclip and the delete keep their height and their icon, and the
-     cell comes down to what the three of them actually need. */
-  .ledger td.act .rm { padding-left: 4px; padding-right: 4px; }
+
+  /* A row of six columns does not fit a phone and is not going to, so it
+     scrolls — but it was arriving flush into the card's edge at both ends,
+     with nothing to say the row carried on. A gutter either side gives the
+     first and last columns somewhere to land. */
+  .table-scroll table tr > :first-child { padding-left: 12px; }
+  .table-scroll table tr > :last-child { padding-right: 12px; }
 
   /* "bank" is three characters too many when every one of them is taken
      off a column that holds a shop name. Named through .ledger so these
@@ -1959,6 +1940,10 @@ tr:hover .rm.clip.rcpt.on { opacity: 1; }
 .loose-none { margin: 0; font-size: 12.5px; color: var(--ink-soft); }
 
 .loose-pick { margin-top: 10px; }
+
+/* The same bar as the one over All Invoices. */
+.tray-bar { display: flex; align-items: center; gap: 16px; margin-bottom: 20px; }
+.tray-bar .spacer { flex: 1; }
 
 /* ---- picking the line out of the expense tables ---- */
 

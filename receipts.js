@@ -669,22 +669,26 @@ document.addEventListener('keydown', e => {
 
 function looseTray() {
   const all = loose();
+
+  /* Above the card rather than inside its heading, the way + New invoice
+     sits over All Invoices: the thing that adds a row belongs over the
+     table it adds to, not in the label of it. */
+  const bar = '<div class="tray-bar"><div class="spacer"></div>' +
+    '<button type="button" class="mini primary" data-loose-pick-file>+ New Receipt</button></div>';
+
   const head = '<div class="card-head"><h2>Receipts Waiting</h2>' +
     '<span class="sub">' + (all.length
       ? all.length + ' with no line yet'
-      : 'photograph one before the paper fades') + '</span>' +
-    '<div class="spacer"></div>' +
-    '<button type="button" class="mini primary" data-loose-pick-file>' +
-    (hasCamera() ? 'Add Receipt' : 'Add Receipts') + '</button></div>';
+      : 'photograph one before the paper fades') + '</span></div>';
 
   if (!all.length) {
-    return '<div class="card">' + head +
+    return bar + '<div class="card">' + head +
       '<div class="card-body"><p class="prose" style="margin:0">Nothing Waiting. ' +
       'A receipt photographed here is parked until the payment turns up on your statement.</p>' +
       '</div></div>';
   }
 
-  return '<div class="card">' + head +
+  return bar + '<div class="card">' + head +
     '<div class="card-body loose-list">' +
     all.slice().sort((a, b) => (a.date < b.date ? 1 : -1)).map(looseRow).join('') +
     '</div></div>';
