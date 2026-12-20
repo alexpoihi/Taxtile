@@ -210,8 +210,10 @@ function sheetHtml(txn) {
         'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
         '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M7 10l5 5 5-5"/>' +
         '<path d="M12 15V3"/></svg>' +
-        '<p>Nothing attached yet. Drag and drop here or ' +
-        '<button type="button" class="linkish" data-rcpt-pick>Choose file…</button></p>' +
+        /* The foot of the sheet already carries a Choose a file button.
+           Two of them, a thumb apart, only make you wonder what the
+           difference is. */
+        '<p>Nothing attached yet. Drag and drop one here.</p>' +
         '</div>') +
     '</div>' +
 

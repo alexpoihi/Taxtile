@@ -1309,8 +1309,8 @@ function expensePage(kind, opts) {
     '<span class="sub">Total <strong data-calc="' + opts.totalCalc + '">—</strong></span></div>' +
     '<div class="card-body tight"><div class="table-scroll"><table class="ledger">' +
     '<thead><tr><th class="mid" title="Include in total">✓</th>' +
-    '<th class="col-date" style="width:140px">Date</th><th>Supplier</th>' +
-    '<th class="num" style="width:140px">Amount</th>' +
+    '<th class="col-date">Date</th><th>Supplier</th>' +
+    '<th class="num col-amount">Amount</th>' +
     '<th>Category</th><th class="col-notes">Notes</th>' +
     '<th></th></tr></thead>' +
     '<tbody>' + (body || '<tr><td colspan="7" class="empty">Nothing here yet.</td></tr>') + '</tbody>' +
