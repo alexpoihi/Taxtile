@@ -1689,9 +1689,17 @@ tr:hover .rm.clip.rcpt, .rm.clip.rcpt:focus-visible { opacity: 1; }
 .rm.clip.rcpt.on { opacity: .8; color: var(--accent); }
 tr:hover .rm.clip.rcpt.on { opacity: 1; }
 
+/* Everything in a row that fades in on hover has to be dealt with here, or
+   it is simply not there on a phone: a touch screen never hovers, so the
+   fade never runs. The claim share was the worst of it — invisible, but
+   still holding its 44px, which read as an empty column between Category
+   and the OK button. */
 @media (hover: none) {
   .rm.clip, .rm.clip.rcpt { opacity: .6; }
   .rm.clip.on, .rm.clip.rcpt.on { opacity: 1; }
+  .rm.pct, .rm.back { opacity: .55; }
+  .rm.pct.set { opacity: 1; }
+  .rm.pct:disabled { opacity: .25; }
 }
 
 .clip-n {

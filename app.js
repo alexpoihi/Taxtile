@@ -180,9 +180,14 @@ const confirmBox = (title, body, ok) => dialog({ title, body, ok }).then(v => v 
 /* just telling them something */
 const notify = (title, body) => dialog({ title, body, ok: 'Close', cancel: null });
 
-const niceDate = iso => iso
-  ? new Date(iso + 'T00:00:00').toLocaleDateString('en-NZ', { day: '2-digit', month: 'short', year: '2-digit' })
-  : '—';
+/* dd/mm/yyyy, the same way round as every date field in the app and every
+   form you will fill in here. Cut from the ISO string rather than handed to
+   toLocaleDateString, so it reads the same whatever the machine is set to —
+   a date on a tax return is not a place for a browser to have an opinion. */
+const niceDate = iso => {
+  const p = String(iso || '').split('-');
+  return p.length === 3 ? p[2] + '/' + p[1] + '/' + p[0] : '—';
+};
 
 /* ------------------------------------------------------------------ *
  * What a transaction can be
