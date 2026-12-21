@@ -269,6 +269,45 @@ rather than silently reading as zero.
 
 ## The pages
 
+### Dashboard
+
+Where the app opens, and the one page that holds no figures of its own.
+
+Across the top sit four headline numbers: **Tax to pay**, **Bills due**,
+**Invoices awaiting payment** and **Bank lines waiting**. Each is the count or
+the figure you would otherwise have to open a page to find, and each turns a
+colour when it wants attention — amber for work outstanding, red for anything
+past its due date.
+
+Below them is one card per page, each with a small graph of what that page
+comes to:
+
+| Card | What it draws |
+|---|---|
+| **Bills** | awaiting, overdue and paid, by amount and by count |
+| **Invoices** | draft, sent and paid, by amount and by count |
+| **Income** | a column per month of the tax year, April through March |
+| **Expenses** | Home Office, Vehicle and General, as claimed |
+| **Tax** | one bar cut three ways — expenses, tax, and what you keep |
+| **Reconcile** | how much of the bank has been sorted, and how much has not |
+| **Budget** | income against outgoings, at your entry frequency |
+
+**Press any card and you are on the page behind it.** Nothing can be edited
+here — it is a way in, not a second place to type a figure.
+
+The Income chart can only place money it has a date for, so bank lines and paid
+invoices are in it and anything typed straight into a source row is not. When
+there is undated income the card says so, and says how much, rather than
+quietly leaving it out.
+
+The Budget card is the one exception to the wall between the budget and the tax
+books: it *shows* your budget totals, and that is all it does. No figure on it
+reaches your income, your expenses or the tax you owe.
+
+The drawer entry counts everything waiting anywhere in the app — bills to pay,
+invoices waiting to be paid to you, bank lines to sort — and carries a dot when
+that number is not zero.
+
 ### Income
 
 Your income lines, and any other income already taxed at source.
@@ -696,6 +735,7 @@ not included, the same as the spreadsheet.
 | `Tax App.command` | double-click to start the app on port 5400 |
 | `index.html` | page shell and navigation |
 | `logo.svg` · `favicon.svg` | the mark, in the top bar and the browser tab |
+| `dashboard.js` | the Dashboard: every page summarised, and its graphs |
 | `invoices.js` | the Invoices page and the printed invoice |
 | `budget.js` | the Budget page, kept separate from the tax code |
 | `styles.css` | all styling |

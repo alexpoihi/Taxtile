@@ -313,8 +313,8 @@ function seedYear() {
 
 function defaults() {
   return {
-    version: 3,
-    page: 'income',
+    version: 4,
+    page: 'dashboard',
     expenseTab: 'homeOffice',
     activeYear: 'YE2027',
     years: { YE2027: seedYear() },
@@ -411,10 +411,16 @@ function migrate(saved) {
   // The four old pages are now tabs on one Expenses page.
   const TAB_FOR = { vehicle: 'vehicle', otherExpenses: 'general', homeOffice: 'homeOffice' };
   const oldPage = saved.page || 'income';
-  const page = TAB_FOR[oldPage] ? 'expenses' : oldPage;
+
+  /* A book saved before the Dashboard existed opens on it once, so the page
+     is found rather than waited for. After that the app reopens wherever you
+     left it, the way it always has. */
+  const page = num(saved.version) >= 4
+    ? (TAB_FOR[oldPage] ? 'expenses' : oldPage)
+    : 'dashboard';
 
   return {
-    version: 3,
+    version: 4,
     page,
     expenseTab: TAB_FOR[oldPage] || saved.expenseTab || 'homeOffice',
     activeYear: years[saved.activeYear] ? saved.activeYear : Object.keys(years)[0],
@@ -2000,6 +2006,14 @@ function renderYears() {
 function refresh() {
   const c = compute();
 
+  /* What wants doing, anywhere in the app: bills to pay, invoices waiting to
+     be paid to you, bank lines to sort. The Dashboard's drawer line counts
+     them rather than showing a figure — the figures are all on the page. */
+  const waiting =
+    (typeof bills === 'function' ? bills().filter(billIsOpen).length : 0) +
+    (typeof invoices === 'function' ? invoices().filter(v => v.status !== 'paid').length : 0) +
+    c.unreconciled;
+
   const calcs = {
     'income.manual': fmt(c.manualIncome),
     'income.banked': fmt(c.bankedIncome),
@@ -2048,6 +2062,10 @@ function refresh() {
     'bank.difference': fmt(c.difference),
     'bank.unreconciled': String(c.unreconciled),
 
+    'nav.dashboard': waiting
+      ? waiting + (waiting === 1 ? ' thing waiting' : ' things waiting')
+      : 'All clear',
+
     'nav.income': 'Income ' + fmt0(c.incomeTotal),
     'nav.expenses': fmt0(c.expensesAuto) + ' claimed',
     'nav.tax': fmt0(c.tax) + ' to pay',
@@ -2085,6 +2103,11 @@ function refresh() {
 
   const badge = nav.querySelector('[data-page="reconcile"]');
   if (badge) badge.classList.toggle('has-work', c.unreconciled > 0);
+
+  /* Whatever is waiting anywhere shows on the Dashboard, so the drawer marks
+     it the same way — one dot, and you know where to start. */
+  const home = nav.querySelector('[data-page="dashboard"]');
+  if (home) home.classList.toggle('has-work', waiting > 0);
 
   /* An empty date reads as placeholder text, like the fields either side of it. */
   for (const input of document.querySelectorAll('input[type="date"]')) {

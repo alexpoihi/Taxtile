@@ -1979,3 +1979,244 @@ tr:hover .rm.clip.rcpt.on { opacity: 1; }
   .rcpt-panel.wide { width: 100%; max-height: 88vh; }
   .pick-body { padding: 12px 10px; }
 }
+
+/* ---------- Dashboard ---------- */
+
+/* Four headline figures, then a grid of cards. Both are the same kind of
+   object: a thing you press to get to the page that owns the numbers. */
+
+.dash-tiles {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.dash-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  text-align: left;
+  padding: 13px 15px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--panel);
+  font: inherit;
+  color: var(--ink);
+  cursor: pointer;
+  box-shadow: var(--shadow);
+}
+.dash-tile:hover { border-color: var(--accent); }
+.dash-tile .k {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: .07em;
+  color: var(--ink-faint);
+  font-weight: 650;
+  line-height: 1.3;
+}
+.dash-tile strong { font-size: 25px; font-variant-numeric: tabular-nums; line-height: 1.05; }
+.dash-tile.warn strong { color: var(--warn); }
+.dash-tile.bad strong { color: var(--bad); }
+.dash-tile.good strong { color: var(--good); }
+.dash-tile-note { font-size: 11.5px; color: var(--ink-soft); font-variant-numeric: tabular-nums; }
+
+/* Wide enough for two cards side by side, and no wider — a chart squeezed
+   into a third of a screen is a chart you cannot read. */
+.dash-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(330px, 1fr));
+  gap: 16px;
+  align-items: start;
+}
+
+.dash-card {
+  display: flex;
+  flex-direction: column;
+  text-align: left;
+  width: 100%;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  padding: 0;
+  font: inherit;
+  color: var(--ink);
+  cursor: pointer;
+}
+.dash-card:hover { border-color: var(--accent); }
+.dash-card:hover .dash-card-go { color: var(--accent); transform: translateX(2px); }
+
+.dash-card-head {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 11px 14px;
+  border-bottom: 1px solid var(--line);
+  background: #fbfdfd;
+  border-radius: var(--radius) var(--radius) 0 0;
+}
+.dash-card-title { font-size: 14px; font-weight: 650; }
+.dash-card-sub {
+  flex: 1;
+  font-size: 12px;
+  color: var(--ink-faint);
+  font-variant-numeric: tabular-nums;
+}
+.dash-card-go { color: var(--line); transition: color .12s, transform .12s; }
+.dash-card-go svg { width: 16px; height: 16px; display: block; }
+
+.dash-card-body { display: block; padding: 14px; }
+
+.dash-foot {
+  display: block;
+  margin-top: 12px;
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: var(--ink-faint);
+  font-variant-numeric: tabular-nums;
+}
+.dash-foot.bad { color: var(--bad); font-weight: 600; }
+
+.dash-empty {
+  margin: 0;
+  padding: 18px 0 22px;
+  text-align: center;
+  font-size: 12.5px;
+  color: var(--ink-faint);
+}
+
+/* ---- the month-by-month columns ---- */
+
+.dash-chart { display: flex; gap: 9px; }
+
+/* The scale is two figures, top and bottom, rather than a ruled axis: the
+   chart is small and gridlines would be most of what you saw. */
+.dash-scale {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  height: 112px;
+  font-size: 10px;
+  color: var(--ink-faint);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  flex: none;
+}
+
+.dash-cols { display: flex; align-items: flex-end; gap: 3px; flex: 1; min-width: 0; }
+.dash-col { display: flex; flex-direction: column; align-items: stretch; gap: 4px; flex: 1; min-width: 0; }
+.dash-col-track {
+  display: flex;
+  align-items: flex-end;
+  height: 112px;
+  border-bottom: 1px solid var(--line);
+  background: linear-gradient(var(--line-soft), var(--line-soft)) no-repeat center top / 100% 1px;
+}
+.dash-col-fill {
+  width: 100%;
+  border-radius: 3px 3px 0 0;
+  background: var(--accent);
+  min-height: 0;
+}
+.dash-card:hover .dash-col-fill { background: var(--accent-ink); }
+.dash-col-tick {
+  font-size: 10px;
+  color: var(--ink-faint);
+  text-align: center;
+  line-height: 1;
+}
+
+/* ---- the labelled bars ---- */
+
+.dash-bars { display: flex; flex-direction: column; gap: 9px; }
+.dash-bar {
+  display: grid;
+  grid-template-columns: 92px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+}
+.dash-bar-k { font-size: 12.5px; font-weight: 600; color: var(--ink-soft); }
+.dash-bar-k small {
+  display: inline-block;
+  margin-left: 5px;
+  padding: 0 5px;
+  border-radius: 10px;
+  background: var(--line-soft);
+  color: var(--ink-faint);
+  font-size: 10.5px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.dash-bar-track {
+  display: block;
+  height: 9px;
+  border-radius: 5px;
+  background: var(--track);
+  overflow: hidden;
+}
+.dash-bar-fill { display: block; height: 100%; border-radius: 5px; background: var(--accent); }
+.dash-bar-v {
+  font-size: 12.5px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* ---- one bar cut into shares ---- */
+
+.dash-split {
+  display: flex;
+  height: 14px;
+  border-radius: 7px;
+  overflow: hidden;
+  background: var(--track);
+}
+.dash-seg { display: block; height: 100%; }
+
+.dash-keys { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 11px; }
+.dash-key {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  font-size: 11.5px;
+  color: var(--ink-soft);
+}
+.dash-key::before {
+  content: '';
+  width: 8px; height: 8px;
+  border-radius: 2px;
+  background: currentColor;
+  align-self: center;
+}
+.dash-key strong { font-size: 12.5px; color: var(--ink); font-variant-numeric: tabular-nums; }
+
+/* The four tones, shared by the bars, the segments and the keys. */
+.tone-good, .dash-bar-fill.tone-good, .dash-seg.tone-good { color: var(--good); background: var(--good); }
+.tone-warn, .dash-bar-fill.tone-warn, .dash-seg.tone-warn { color: var(--warn); background: var(--warn); }
+.tone-bad, .dash-bar-fill.tone-bad, .dash-seg.tone-bad { color: var(--bad); background: var(--bad); }
+.tone-soft, .dash-bar-fill.tone-soft, .dash-seg.tone-soft { color: var(--ink-faint); background: var(--ink-faint); }
+
+/* A key paints its own swatch with currentColor, so the tone must not
+   repaint the text itself. */
+.dash-key.tone-good, .dash-key.tone-warn, .dash-key.tone-bad, .dash-key.tone-soft { background: none; }
+
+@media (max-width: 980px) {
+  .dash-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 640px) {
+  .dash-tile { padding: 11px 13px; }
+  .dash-tile strong { font-size: 22px; }
+  .dash-grid { grid-template-columns: 1fr; }
+  .dash-bar { grid-template-columns: 82px minmax(0, 1fr) auto; gap: 8px; }
+  .dash-scale, .dash-col-track { height: 96px; }
+}
+
+/* On paper nothing here is something you press, so the arrows go and the
+   shadows with them. */
+@media print {
+  .dash-tile, .dash-card { box-shadow: none; break-inside: avoid; }
+  .dash-card-go { display: none; }
+}
