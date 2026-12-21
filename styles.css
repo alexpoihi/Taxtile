@@ -215,6 +215,11 @@ body {
 
 .nav-gap { height: 1px; background: var(--line); margin: 7px 6px; }
 
+/* Dashboard has no figure under it — its sub-line would only ever repeat
+   what the dot already says — so it takes the height back as padding and
+   stays the same size to press as the rest of them. */
+.nav-item.home { padding-top: 15px; padding-bottom: 15px; }
+
 .nav-item.has-work .nav-sub { color: var(--warn); font-weight: 650; }
 .nav-item.has-work .nav-label::after {
   content: '';
@@ -598,6 +603,7 @@ input[type="checkbox"] { accent-color: var(--accent); width: 15px; height: 15px;
   body.nav-open .nav-scrim { opacity: 1; visibility: visible; pointer-events: auto; }
 
   .nav-item { padding: 11px 12px; }
+  .nav-item.home { padding-top: 20px; padding-bottom: 20px; }
   .nav-label { font-size: 14.5px; }
 
   .nav-head {

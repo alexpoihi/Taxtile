@@ -304,9 +304,10 @@ The Budget card is the one exception to the wall between the budget and the tax
 books: it *shows* your budget totals, and that is all it does. No figure on it
 reaches your income, your expenses or the tax you owe.
 
-The drawer entry counts everything waiting anywhere in the app — bills to pay,
-invoices waiting to be paid to you, bank lines to sort — and carries a dot when
-that number is not zero.
+The drawer entry is the one with no figure under it. It carries an amber dot
+when anything is waiting anywhere in the app — a bill to pay, an invoice
+waiting to be paid to you, a bank line to sort — and nothing when there is
+not. A count there would only be a number you then had to come here to read.
 
 ### Income
 

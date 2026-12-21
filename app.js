@@ -2007,8 +2007,9 @@ function refresh() {
   const c = compute();
 
   /* What wants doing, anywhere in the app: bills to pay, invoices waiting to
-     be paid to you, bank lines to sort. The Dashboard's drawer line counts
-     them rather than showing a figure — the figures are all on the page. */
+     be paid to you, bank lines to sort. Only ever asked whether it is zero —
+     the Dashboard item carries a dot, not a count. The figures are all on
+     the page itself, which is where you are going anyway. */
   const waiting =
     (typeof bills === 'function' ? bills().filter(billIsOpen).length : 0) +
     (typeof invoices === 'function' ? invoices().filter(v => v.status !== 'paid').length : 0) +
@@ -2062,10 +2063,6 @@ function refresh() {
     'bank.difference': fmt(c.difference),
     'bank.unreconciled': String(c.unreconciled),
 
-    'nav.dashboard': waiting
-      ? waiting + (waiting === 1 ? ' thing waiting' : ' things waiting')
-      : 'All clear',
-
     'nav.income': 'Income ' + fmt0(c.incomeTotal),
     'nav.expenses': fmt0(c.expensesAuto) + ' claimed',
     'nav.tax': fmt0(c.tax) + ' to pay',
@@ -2105,7 +2102,8 @@ function refresh() {
   if (badge) badge.classList.toggle('has-work', c.unreconciled > 0);
 
   /* Whatever is waiting anywhere shows on the Dashboard, so the drawer marks
-     it the same way — one dot, and you know where to start. */
+     it the same way Reconcile is marked — one dot, and you know where to
+     start. */
   const home = nav.querySelector('[data-page="dashboard"]');
   if (home) home.classList.toggle('has-work', waiting > 0);
 
