@@ -520,6 +520,56 @@ async function attachLoose(looseId, txnId) {
   }
 }
 
+/* A receipt with no bank line behind it is still a receipt. Done files
+   it as an expense line of its own, carrying the photograph with it —
+   the paid-in-cash case, and the one where the payment will never show
+   up on a statement you import.
+
+   The line is a typed-in one, not an imported one: it was never on the
+   bank feed, and the balance check already says so about its own kind. */
+function fileLoose(looseId) {
+  const l = loose().find(x => x.id === looseId);
+  if (!l) return null;
+
+  const txn = newTxn({
+    date: l.date || '',
+    payee: l.supplier || '',
+    amount: l.amount || '',
+    direction: 'out',
+    kind: kindForCategory(l.category),
+    category: l.category || '',
+    reconciled: true,
+    source: 'manual'
+  });
+
+  const rec = Object.assign({}, l.file);
+  const wanted = receiptName(txn, rec);
+  txn.files = [rec];
+
+  txns().push(txn);
+  state.loose = loose().filter(x => x.id !== looseId);
+  save();
+
+  /* Renaming is the slow half and nothing waits on it. */
+  if (rec.name !== wanted) renameAttachment(rec, wanted);
+  return txn;
+}
+
+/* The file in Drive is named for the line it hangs on, so moving a
+   receipt onto one renames it there too. Fire and forget: the name in
+   the books is the one that gets read. */
+async function renameAttachment(rec, wanted) {
+  rec.name = wanted;
+  try {
+    const local = await getLocalFile(rec.fileId);
+    if (local) { local.name = wanted; await putLocalFile(local); }
+  } catch (e) { /* the books hold the name that matters */ }
+  if (rec.driveId && typeof driveRenameFile === 'function' && driveReady()) {
+    try { await driveRenameFile(rec.driveId, wanted); } catch (e) { /* next sync */ }
+  }
+  save();
+}
+
 async function dropLoose(looseId) {
   const l = loose().find(x => x.id === looseId);
   if (!l) return;
@@ -529,6 +579,19 @@ async function dropLoose(looseId) {
 }
 
 /* ---- the tray ---- */
+
+/* Which of the two tables a category belongs to. The select offers both
+   tables' worth, so the one you pick is also the answer to where the
+   line goes — there is nothing else to ask. */
+function kindForCategory(cat) {
+  if (!cat) return '';
+  for (const [kind, key] of [['vehicle', 'vehicle'], ['other', 'otherExpenses']]) {
+    for (const [, items] of (CATEGORIES[key] || [])) {
+      if (items.indexOf(cat) !== -1) return kind;
+    }
+  }
+  return 'other';            // one you typed yourself: General Expenses
+}
 
 /* The categories a receipt could carry, which is both expense tables'
    worth: until it is on a line nobody knows which of the two it is. */
@@ -547,6 +610,10 @@ function looseCategorySelect(l) {
 
 function looseRow(l) {
   const matches = looseMatches(l);
+  /* Done writes a new expense line, and a line with no figure and no
+     category is not one. The two fields it needs are the two it asks
+     for, so it waits for them rather than guessing. */
+  const ready = String(l.amount || '').trim() !== '' && !!l.category;
 
   const chip = m =>
     '<button type="button" class="rcpt-match" data-loose-link="' + esc(l.id) + '|' + esc(m.txn.id) + '">' +
@@ -581,6 +648,10 @@ function looseRow(l) {
     (matches.length ? '<div class="loose-matches">' + matches.map(chip).join('') + '</div>' : '') +
 
     '<div class="loose-pick">' +
+    '<button type="button" class="mini primary" data-loose-done="' + esc(l.id) + '"' +
+    (ready ? '' : ' disabled') + ' title="' +
+    (ready ? 'File this as ' + esc(KIND_LABEL[kindForCategory(l.category)] || 'an expense')
+      : 'Fill in the amount and the category first') + '">Done</button>' +
     '<button type="button" class="mini" data-loose-choose="' + esc(l.id) + '">Or choose a line</button>' +
     '</div>' +
 
@@ -667,8 +738,19 @@ document.addEventListener('keydown', e => {
   if (e.key === 'Escape' && pickLooseId) { e.stopPropagation(); closeLinePick(); }
 }, true);
 
+/* What the last Done did, until it is read or something else happens. */
+let looseNotice = null;
+
 function looseTray() {
   const all = loose();
+
+  const note = looseNotice
+    ? '<div class="b-notice"><span>' + esc(looseNotice.what) + ' is now a line in ' +
+      (looseNotice.where === 'vehicle' ? 'Vehicle' : 'General') + ' Expenses, with the photo on it.</span>' +
+      '<button type="button" class="mini" data-loose-notice-go="' + esc(looseNotice.where) +
+      '">Show me</button>' +
+      '<button type="button" class="rm" data-loose-notice-shut title="Dismiss">×</button></div>'
+    : '';
 
   /* Above the card rather than inside its heading, the way + New invoice
      sits over All Invoices: the thing that adds a row belongs over the
@@ -682,13 +764,13 @@ function looseTray() {
       : 'photograph one before the paper fades') + '</span></div>';
 
   if (!all.length) {
-    return bar + '<div class="card">' + head +
+    return note + bar + '<div class="card">' + head +
       '<div class="card-body"><p class="prose" style="margin:0">Nothing Waiting. ' +
       'A receipt photographed here is parked until the payment turns up on your statement.</p>' +
       '</div></div>';
   }
 
-  return bar + '<div class="card">' + head +
+  return note + bar + '<div class="card">' + head +
     '<div class="card-body loose-list">' +
     all.slice().sort((a, b) => (a.date < b.date ? 1 : -1)).map(looseRow).join('') +
     '</div></div>';
@@ -744,6 +826,27 @@ document.addEventListener('click', async e => {
   if (!el) return;
 
   if (el.dataset.loosePickFile != null) { pickLoose('file'); return; }
+
+  if (el.dataset.looseDone) {
+    const txn = fileLoose(el.dataset.looseDone);
+    /* The row vanishes when it is filed, so say where it went. Without
+       this, pressing Done looks exactly like pressing delete. */
+    looseNotice = txn
+      ? { where: txn.kind === 'vehicle' ? 'vehicle' : 'general', what: txn.payee || 'The receipt' }
+      : null;
+    render();
+    return;
+  }
+
+  if (el.dataset.looseNoticeGo) {
+    state.expenseTab = el.dataset.looseNoticeGo === 'vehicle' ? 'vehicle' : 'general';
+    state.page = 'expenses';
+    looseNotice = null;
+    save(); render();
+    return;
+  }
+
+  if (el.dataset.looseNoticeShut != null) { looseNotice = null; render(); return; }
 
   if (el.dataset.looseChoose) { openLinePick(el.dataset.looseChoose); return; }
   if (el.dataset.pickClose != null) { closeLinePick(); return; }
