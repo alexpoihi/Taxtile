@@ -305,7 +305,13 @@ tbody tr.group + tr td { border-top: 0; }
 td.num, th.num { text-align: right; }
 td.mid, th.mid { text-align: center; }
 td.mid:not([style]), th.mid:not([style]) { width: 36px; }
-td.act { width: 34px; text-align: center; }
+/* Right, not centre. The cell holds a different handful of controls row
+   by row — a send-back arrow only on imported lines, a bill clip only
+   where there is a bill — and centring meant the delete and the
+   paperclip landed somewhere new on every row. Packed against the right
+   edge, the two that are on every row are always in the same place and
+   the occasional extras grow leftwards. */
+td.act { width: 34px; text-align: right; white-space: nowrap; }
 
 /* Was an inline width in the markup, where the phone's narrower rule below
    could never outrank it. Here the two can argue properly. */

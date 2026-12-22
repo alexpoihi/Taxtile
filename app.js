@@ -1352,7 +1352,7 @@ pages.expenses = function (c) {
     (key === active ? ' aria-selected="true"' : '') + '>' +
     '<span class="tab-label">' + label + '</span>' +
     '<span class="tab-figure"' + (calc ? ' data-calc="' + calc + '"' : '') + '>' +
-    (calc ? '—' : (waiting ? waiting + ' waiting' : 'none waiting')) + '</span></button>').join('') + '</div>';
+    (calc ? '—' : (waiting ? waiting + ' waiting' : 'None waiting')) + '</span></button>').join('') + '</div>';
 
   const body = active === 'vehicle' ? vehicleTab(c)
     : active === 'general' ? generalTab(c)
