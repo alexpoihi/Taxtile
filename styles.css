@@ -2053,12 +2053,15 @@ tr:hover .rm.clip.rcpt.on { opacity: 1; }
 .dash-tile-note { font-size: 11.5px; color: var(--ink-soft); font-variant-numeric: tabular-nums; }
 
 /* Wide enough for two cards side by side, and no wider — a chart squeezed
-   into a third of a screen is a chart you cannot read. */
+   into a third of a screen is a chart you cannot read.
+
+   No align-items, deliberately: the cards stretch, so each one is as tall as
+   the tallest in its row and a row reads as a row rather than as three
+   things that happen to start at the same place. */
 .dash-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(330px, 1fr));
   gap: 16px;
-  align-items: start;
 }
 
 .dash-card {
@@ -2097,11 +2100,20 @@ tr:hover .rm.clip.rcpt.on { opacity: 1; }
 .dash-card-go { color: var(--line); transition: color .12s, transform .12s; }
 .dash-card-go svg { width: 16px; height: 16px; display: block; }
 
-.dash-card-body { display: block; padding: 14px; }
+/* The body takes whatever height the row hands the card... */
+.dash-card-body {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  padding: 14px;
+}
 
+/* ...and the footnote settles at the bottom of it, wherever that turns out
+   to be, so the small print across a row sits on one line. */
 .dash-foot {
   display: block;
-  margin-top: 12px;
+  margin-top: auto;
+  padding-top: 12px;
   font-size: 11.5px;
   line-height: 1.45;
   color: var(--ink-faint);
@@ -2109,9 +2121,17 @@ tr:hover .rm.clip.rcpt.on { opacity: 1; }
 }
 .dash-foot.bad { color: var(--bad); font-weight: 600; }
 
+/* An empty card has no content to push the footnote down, so its message
+   takes the middle of whatever space there is instead of sitting at the top
+   of it. */
 .dash-empty {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
   margin: 0;
-  padding: 18px 0 22px;
+  min-height: 76px;
+  padding: 14px 0;
   text-align: center;
   font-size: 12.5px;
   color: var(--ink-faint);

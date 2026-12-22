@@ -44,7 +44,9 @@ function taxYearMonths(label) {
  * rather than seven.
  * ------------------------------------------------------------------ */
 
-const dashEmpty = msg => '<p class="dash-empty">' + esc(msg) + '</p>';
+/* A span rather than a paragraph: a card is a button, and a button may only
+   hold phrasing content. The CSS gives it the box it needs. */
+const dashEmpty = msg => '<span class="dash-empty">' + esc(msg) + '</span>';
 
 /* Columns, one per month. Heights are a percentage of the biggest month, so
    the chart scales with the card and needs no viewBox arithmetic. */
