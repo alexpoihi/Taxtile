@@ -1333,29 +1333,44 @@ function expensePage(kind, opts) {
     (opts.after || '');
 }
 
+/* Receipts is last because it is the way in rather than one of the
+   groups: a photograph waiting here becomes a line in one of the three
+   tabs to its left, and then it is gone from this one. */
 const EXPENSE_TABS = [
   ['homeOffice', 'Home Office', 'ho.claim'],
   ['vehicle', 'Vehicle', 'veh.claim'],
-  ['general', 'General Expenses', 'oe.claim']
+  ['general', 'General Expenses', 'oe.claim'],
+  ['receipts', 'Receipts', '']
 ];
 
 pages.expenses = function (c) {
   const active = EXPENSE_TABS.some(t => t[0] === state.expenseTab) ? state.expenseTab : 'homeOffice';
+  const waiting = typeof loose === 'function' ? loose().length : 0;
 
   const tabs = '<div class="tabs" role="tablist">' + EXPENSE_TABS.map(([key, label, calc]) =>
     '<button type="button" class="tab" role="tab" data-tab="' + key + '"' +
     (key === active ? ' aria-selected="true"' : '') + '>' +
     '<span class="tab-label">' + label + '</span>' +
-    '<span class="tab-figure" data-calc="' + calc + '">—</span></button>').join('') + '</div>';
+    '<span class="tab-figure"' + (calc ? ' data-calc="' + calc + '"' : '') + '>' +
+    (calc ? '—' : (waiting ? waiting + ' waiting' : 'none waiting')) + '</span></button>').join('') + '</div>';
 
   const body = active === 'vehicle' ? vehicleTab(c)
     : active === 'general' ? generalTab(c)
-    : homeOfficeTab(c);
+      : active === 'receipts' ? receiptsTab()
+        : homeOfficeTab(c);
 
   return '<div class="page-head"><h1>Expenses</h1>' +
-    '<p>Everything you can claim against your income this year, in three groups.</p></div>' +
+    '<p>Everything you can claim against your income this year, in three groups — and the ' +
+    'photographs waiting to become one.</p></div>' +
     tabs + body;
 };
+
+function receiptsTab() {
+  return '<p class="tab-blurb">Photograph a receipt the moment you are handed it and park it here. ' +
+    'When the payment turns up on your statement it can be hung on that line; when it never will — ' +
+    'cash, mostly — press Done and it becomes a line of its own.</p>' +
+    (typeof looseTray === 'function' ? looseTray() : '');
+}
 
 function vehicleTab(c) {
   const s = yr();
@@ -1421,11 +1436,6 @@ const BLANK_ROW = {
 
 let importDraft = null;      // deliberately not saved: a draft dies with the tab
 let queueLimit = 25;
-
-/* Reconcile does two jobs — the bank's side and the paper's side — and
-   they are rarely done in the same sitting. A tab each, held for the
-   session only: which one you were on is not worth saving. */
-let reconcileTab = 'queue';
 
 function kindSelect(path, value) {
   return '<select class="cell select" data-path="' + path + '" data-rerender>' +
@@ -1493,26 +1503,8 @@ pages.reconcile = function (c) {
 
   const agreed = Math.abs(c.difference) < 0.005;
 
-  const waitingReceipts = typeof loose === 'function' ? loose().length : 0;
-  const tabs = '<div class="tabs" role="tablist">' +
-    '<button type="button" class="tab" role="tab" data-recon-tab="queue"' +
-    (reconcileTab === 'queue' ? ' aria-selected="true"' : '') + '>' +
-    '<span class="tab-label">Reconciliation</span>' +
-    '<span class="tab-figure"><strong data-calc="bank.unreconciled">—</strong> waiting</span></button>' +
-    '<button type="button" class="tab" role="tab" data-recon-tab="receipts"' +
-    (reconcileTab === 'receipts' ? ' aria-selected="true"' : '') + '>' +
-    '<span class="tab-label">Receipts</span>' +
-    '<span class="tab-figure">' + waitingReceipts + ' waiting</span></button></div>';
-
   const head = '<div class="page-head"><h1>Reconcile</h1>' +
-    '<p>Bring in your bank statement, say what each line was, and check the totals agree with the bank.</p></div>' +
-    tabs;
-
-  /* The paper's side of the same job: a receipt with no line is unfinished
-     business you can act on without waiting for the bank. */
-  if (reconcileTab === 'receipts') {
-    return head + (typeof looseTray === 'function' ? looseTray() : '');
-  }
+    '<p>Bring in your bank statement, say what each line was, and check the totals agree with the bank.</p></div>';
 
   return '' + head +
 
@@ -1960,7 +1952,7 @@ function render() {
   renderYears();
   const pill = document.getElementById('syncPill');
   if (pill && typeof paintSyncPill === 'function') paintSyncPill(pill);
-  if (state.page === 'reconcile' && typeof paintLooseThumbs === 'function') paintLooseThumbs();
+  if (state.page === 'expenses' && typeof paintLooseThumbs === 'function') paintLooseThumbs();
   showSelectedTab();
   refresh();
 
@@ -2263,11 +2255,6 @@ document.addEventListener('click', async e => {
 
   if (btn.dataset.tab) {
     state.expenseTab = btn.dataset.tab; save(); render();
-    return;
-  }
-
-  if (btn.dataset.reconTab) {
-    reconcileTab = btn.dataset.reconTab; render();
     return;
   }
 

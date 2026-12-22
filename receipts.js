@@ -430,9 +430,10 @@ document.addEventListener('keydown', e => {
  * exist. Waiting for it would mean not photographing the receipt, which
  * is the one thing that must not happen — thermal paper does not wait.
  *
- * So a receipt can be taken on its own and parked here. The tray lives
- * on Reconcile because this is the same job that page already does from
- * the other end: unfinished business between your records and reality.
+ * So a receipt can be taken on its own and parked here. The tray is the
+ * last tab on Expenses, beside the three tables a receipt can end up in:
+ * it is the way into them rather than a fourth kind of expense, and a
+ * photograph leaves it the moment it has a line of its own.
  *
  * These sit outside the tax years. A receipt photographed on 31 March
  * does not yet know which year its payment will land in.
